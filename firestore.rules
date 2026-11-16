@@ -36,7 +36,7 @@ service cloud.firestore {
         isLeader() ||
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['warnings','events','attendance','audit'])
         || (role() == 'recruit'  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','kicks','warnings','events','attendance','audit']))
-        || (role() == 'activity' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activity','donations','members','warnings','events','attendance','audit']))
+        || (role() == 'activity' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activity','donations','members','kicks','warnings','events','attendance','audit']))
         || (role() == 'chests'   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['chests','warnings','events','attendance','audit']))
         || (role() == 'stealing' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stealing','warnings','events','attendance','audit']))
       );
