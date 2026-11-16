@@ -1,4 +1,4 @@
-const { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
+onst { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
 const LUC = window.LucideReact || window.lucideReact || {};
 function Icon({ n, size = 20, sw = 1.8, className = "" }) {
   const C = LUC[n];
@@ -1435,7 +1435,7 @@ function Audit() {
   const { db } = useApp();
   return db.audit.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "ScrollText", title: "لا توجد عمليات مسجّلة", text: "تظهر هنا عمليات الدخول والتعديل والحذف والإنذارات." }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, db.audit.map((a) => /* @__PURE__ */ React.createElement("div", { key: a.id, className: "list-row", style: { alignItems: "flex-start" } }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico", style: { width: 36, height: 36 } }, /* @__PURE__ */ React.createElement(Icon, { n: (ROLES[a.role] || ROLES.mod).icon, size: 17 })), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14 } }, a.text), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, a.by, " · ", fmtTs(a.ts))))));
 }
-function More({ setSub, onLogout }) {
+function More({ onSub, onLogout }) {
   const { db, me } = useApp();
   const items = [
     { k: "attend", icon: "CheckCircle2", title: "الحضور", desc: "تسجيل حضور الأعضاء اليومي", show: true },
@@ -1445,7 +1445,7 @@ function More({ setSub, onLogout }) {
     { k: "accounts", icon: "KeyRound", title: "إدارة الحسابات", desc: "إنشاء الحسابات وتحديد الرموز", show: can.leader(me.role) },
     { k: "audit", icon: "ScrollText", title: "سجل العمليات", desc: "من فعل ماذا ومتى", show: can.leader(me.role) }
   ].filter((i) => i.show);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "card row" }, /* @__PURE__ */ React.createElement("div", { className: "avatar" }, /* @__PURE__ */ React.createElement(Icon, { n: ROLES[me.role].icon, size: 22 })), /* @__PURE__ */ React.createElement("div", { className: "flex-fill" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold" }, me.name), /* @__PURE__ */ React.createElement("div", { className: "sub" }, ROLES[me.role].label, " · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, me.weid)))), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, items.map((i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i.k, className: "menu-item", onClick: () => setSub(i.k) }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico" }, /* @__PURE__ */ React.createElement(Icon, { n: i.icon, size: 22 })), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 600 } }, i.title), /* @__PURE__ */ React.createElement("span", { className: "sub", style: { display: "block" } }, i.desc)), i.n ? /* @__PURE__ */ React.createElement(Badge, { tone: "gold" }, i.n) : null, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })))), /* @__PURE__ */ React.createElement(Btn, { icon: "LogOut", className: "btn-block", onClick: onLogout }, "تسجيل الخروج"));
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "card row" }, /* @__PURE__ */ React.createElement("div", { className: "avatar" }, /* @__PURE__ */ React.createElement(Icon, { n: ROLES[me.role].icon, size: 22 })), /* @__PURE__ */ React.createElement("div", { className: "flex-fill" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold" }, me.name), /* @__PURE__ */ React.createElement("div", { className: "sub" }, ROLES[me.role].label, " · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, me.weid)))), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, items.map((i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i.k, className: "menu-item", onClick: () => onSub(i.k) }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico" }, /* @__PURE__ */ React.createElement(Icon, { n: i.icon, size: 22 })), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 600 } }, i.title), /* @__PURE__ */ React.createElement("span", { className: "sub", style: { display: "block" } }, i.desc)), i.n ? /* @__PURE__ */ React.createElement(Badge, { tone: "gold" }, i.n) : null, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })))), /* @__PURE__ */ React.createElement(Btn, { icon: "LogOut", className: "btn-block", onClick: onLogout }, "تسجيل الخروج"));
 }
 const NAV = [
   { k: "home", label: "الرئيسية", icon: "Users" },
@@ -1486,6 +1486,7 @@ function App() {
   const [setupErr, setSetupErr] = useState("");
   const [tab, setTab] = useState("home");
   const [sub, setSub] = useState(null);
+  const navHistory = useRef([]);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [saveState, setSaveState] = useState("saved");
   const pendingSaves = useRef(0);
@@ -1592,6 +1593,7 @@ function App() {
   }, [me && me.id, ready.data]);
   const onLogin = () => {
     loginFlag.current = true;
+    navHistory.current = [];
     setTab("home");
     setSub(null);
   };
@@ -1612,6 +1614,7 @@ function App() {
   };
   const onLogout = () => {
     FB.signOut();
+    navHistory.current = [];
     setSub(null);
     setTab("home");
   };
@@ -1621,23 +1624,35 @@ function App() {
   if (!ready.data || !ready.users) return /* @__PURE__ */ React.createElement(Centered, null, /* @__PURE__ */ React.createElement("span", { className: "loader" }), "جارٍ التحميل...");
   if (!me) return /* @__PURE__ */ React.createElement(Centered, null, "هذا الحساب غير مفعّل أو تم حذفه.", /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-gold", onClick: onLogout }, "خروج"));
   const page = tab === "more" && sub ? sub : tab;
+  const currentRoute = () => ({ tab, sub });
   const goTab = (k) => {
+    if (k !== tab || sub) navHistory.current.push(currentRoute());
     setTab(k);
     setSub(null);
+  };
+  const goSub = (k) => {
+    navHistory.current.push(currentRoute());
+    setSub(k);
+  };
+  const goBack = () => {
+    if (memberId) { setMemberId(null); return; }
+    const previous = navHistory.current.pop() || { tab: "home", sub: null };
+    setTab(previous.tab);
+    setSub(previous.sub);
   };
   let body = null;
   if (page === "home") body = /* @__PURE__ */ React.createElement(Home, { openMember: setMemberId, go: goTab });
   else if (page === "steal") body = /* @__PURE__ */ React.createElement(Stealing, null);
   else if (page === "chests") body = /* @__PURE__ */ React.createElement(Chests, null);
   else if (page === "activity") body = /* @__PURE__ */ React.createElement(ActivityPage, null);
-  else if (page === "more") body = /* @__PURE__ */ React.createElement(More, { setSub, onLogout });
+  else if (page === "more") body = /* @__PURE__ */ React.createElement(More, { onSub: goSub, onLogout });
   else if (page === "attend") body = /* @__PURE__ */ React.createElement(Attendance, null);
   else if (page === "events") body = /* @__PURE__ */ React.createElement(Events, null);
   else if (page === "kicks") body = /* @__PURE__ */ React.createElement(Kicks, null);
   else if (page === "recruit") body = can.members(me.role) ? /* @__PURE__ */ React.createElement(Recruit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "accounts") body = can.leader(me.role) ? /* @__PURE__ */ React.createElement(Accounts, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "audit") body = can.leader(me.role) ? /* @__PURE__ */ React.createElement(Audit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
-  return /* @__PURE__ */ React.createElement(Ctx.Provider, { value: { db, me, mutate, notify } }, /* @__PURE__ */ React.createElement("header", { className: "header" }, /* @__PURE__ */ React.createElement("div", { className: "header-in gutter col" }, tab === "more" && sub ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn bordered", "aria-label": "رجوع", onClick: () => setSub(null) }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })) : /* @__PURE__ */ React.createElement(Logo, { size: 46 }), /* @__PURE__ */ React.createElement("div", { className: "header-heading", style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("h1", { className: "header-title gold-text" }, TITLES[page]), /* @__PURE__ */ React.createElement("div", { className: "header-meta" }, /* @__PURE__ */ React.createElement("p", { className: "header-sub" }, "أبناء الفوضى SOA"), /* @__PURE__ */ React.createElement("span", { className: `sync-state ${online ? "is-online" : "is-offline"} ${saveState === "saving" ? "is-saving" : ""} ${saveState === "error" ? "is-error" : ""}`, role: "status", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }), !online ? "بلا اتصال" : saveState === "saving" ? "كيْتحفظ..." : saveState === "error" ? "ما تحفظش" : "متصل · محفوظ"))), /* @__PURE__ */ React.createElement("div", { className: "role-chip" }, /* @__PURE__ */ React.createElement(Icon, { n: ROLES[me.role].icon, size: 14 }), ROLES[me.role].label))), /* @__PURE__ */ React.createElement("main", { className: "main gutter col", key: page }, body), /* @__PURE__ */ React.createElement("nav", { className: "nav", "aria-label": "التنقل الرئيسي" }, /* @__PURE__ */ React.createElement("div", { className: "nav-in col" }, NAV.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n.k, className: `nav-btn ${tab === n.k ? "on" : ""}`, "aria-current": tab === n.k ? "page" : void 0, onClick: () => goTab(n.k) }, /* @__PURE__ */ React.createElement(Icon, { n: n.icon, size: 19, sw: tab === n.k ? 2.1 : 1.7 }), /* @__PURE__ */ React.createElement("span", null, n.label))))), memberId ? /* @__PURE__ */ React.createElement(MemberSheet, { id: memberId, onClose: () => setMemberId(null) }) : null, toast ? /* @__PURE__ */ React.createElement("div", { className: "toast-wrap", key: toast.k }, /* @__PURE__ */ React.createElement("div", { className: `toast ${toast.kind === "warn" ? "warn" : ""}`, role: "status" }, /* @__PURE__ */ React.createElement(Icon, { n: toast.kind === "warn" ? "AlertTriangle" : "CheckCircle2", size: 18 }), toast.text)) : null);
+  return /* @__PURE__ */ React.createElement(Ctx.Provider, { value: { db, me, mutate, notify } }, /* @__PURE__ */ React.createElement("header", { className: "header" }, /* @__PURE__ */ React.createElement("div", { className: "header-in gutter col" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn bordered", "aria-label": "رجوع للصفحة السابقة", onClick: goBack }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })), /* @__PURE__ */ React.createElement("div", { className: "header-heading", style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("h1", { className: "header-title gold-text" }, TITLES[page]), /* @__PURE__ */ React.createElement("div", { className: "header-meta" }, /* @__PURE__ */ React.createElement("p", { className: "header-sub" }, "أبناء الفوضى SOA"), /* @__PURE__ */ React.createElement("span", { className: `sync-state ${online ? "is-online" : "is-offline"} ${saveState === "saving" ? "is-saving" : ""} ${saveState === "error" ? "is-error" : ""}`, role: "status", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }), !online ? "بلا اتصال" : saveState === "saving" ? "كيْتحفظ..." : saveState === "error" ? "ما تحفظش" : "متصل · محفوظ"))), /* @__PURE__ */ React.createElement("div", { className: "role-chip" }, /* @__PURE__ */ React.createElement(Icon, { n: ROLES[me.role].icon, size: 14 }), ROLES[me.role].label))), /* @__PURE__ */ React.createElement("main", { className: "main gutter col", key: page }, body), /* @__PURE__ */ React.createElement("nav", { className: "nav", "aria-label": "التنقل الرئيسي" }, /* @__PURE__ */ React.createElement("div", { className: "nav-in col" }, NAV.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n.k, className: `nav-btn ${tab === n.k ? "on" : ""}`, "aria-current": tab === n.k ? "page" : void 0, onClick: () => goTab(n.k) }, /* @__PURE__ */ React.createElement(Icon, { n: n.icon, size: 19, sw: tab === n.k ? 2.1 : 1.7 }), /* @__PURE__ */ React.createElement("span", null, n.label))))), memberId ? /* @__PURE__ */ React.createElement(MemberSheet, { id: memberId, onClose: () => setMemberId(null) }) : null, toast ? /* @__PURE__ */ React.createElement("div", { className: "toast-wrap", key: toast.k }, /* @__PURE__ */ React.createElement("div", { className: `toast ${toast.kind === "warn" ? "warn" : ""}`, role: "status" }, /* @__PURE__ */ React.createElement(Icon, { n: toast.kind === "warn" ? "AlertTriangle" : "CheckCircle2", size: 18 }), toast.text)) : null);
 }
 function Root() {
   const [splash, setSplash] = useState(true);
