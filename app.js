@@ -1,4 +1,4 @@
-onst { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
+const { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
 const LUC = window.LucideReact || window.lucideReact || {};
 function Icon({ n, size = 20, sw = 1.8, className = "" }) {
   const C = LUC[n];
