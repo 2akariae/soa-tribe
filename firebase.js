@@ -93,13 +93,17 @@ const FB = {
       if ((await getDoc(doc(fs, "logins", k))).exists()) throw new Error("\u0627\u0644\u0645\u0639\u0631\u0651\u0641 \u0645\u0633\u062C\u0651\u0644 \u0645\u0633\u0628\u0642\u0627\u064B");
       const email = mkEmail(e.weid);
       const uid = await createAuthUser(email, e.password);
-      b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, email });
+      b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, perms: e.perms || [], email });
       b.set(doc(fs, "logins", k), { email, uid });
       await b.commit();
       return;
     }
     const old = (await getDoc(doc(fs, "users", e.id))).data();
     const oldKey = key(old.weid);
+    if (oldKey !== k) {
+      const ex = await getDoc(doc(fs, "logins", k));
+      if (ex.exists() && ex.data().uid !== e.id) throw new Error("\u0627\u0644\u0645\u0639\u0631\u0651\u0641 \u0645\u0633\u062C\u0651\u0644 \u0645\u0633\u0628\u0642\u0627\u064B");
+    }
     const isSelf = auth.currentUser && auth.currentUser.uid === e.id;
     let uid = e.id, email = old.email;
     if (e.password && isSelf) {
@@ -111,7 +115,7 @@ const FB = {
       uid = await createAuthUser(email, e.password);
       b.delete(doc(fs, "users", e.id));
     }
-    b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, email });
+    b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, perms: e.perms || [], email });
     if (oldKey !== k) b.delete(doc(fs, "logins", oldKey));
     b.set(doc(fs, "logins", k), { email, uid });
     await b.commit();

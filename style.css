@@ -889,3 +889,87 @@ body{background-color:var(--bg);background-image:radial-gradient(ellipse 80% 30%
 .splash.ph5 .splash-seam{opacity:0}
 @media(max-width:520px){.splash-half,.splash-half.l,.splash-half.r{width:min(21.015vh,50vw)}}
 @media(prefers-reduced-motion:reduce){.splash.ph5 .splash-half.l{transform:rotateY(78deg)}.splash.ph5 .splash-half.r{transform:rotateY(-78deg)}}
+
+/* =====================================================================
+   v2 — توهّج ناعم وراحة للعين (glow + easy on the eyes)
+   ===================================================================== */
+:root{
+  --text:#e8e6e1;--muted:#9a9ca6;
+  --glow:rgba(var(--accent-rgb),.32);--glow-soft:rgba(var(--accent-rgb),.14);
+  --ease:cubic-bezier(.22,.8,.26,1);
+}
+body{
+  background-image:
+    radial-gradient(60% 38% at 50% -6%,rgba(var(--accent-rgb),.13),transparent 70%),
+    radial-gradient(38% 30% at 105% 42%,rgba(86,106,160,.085),transparent 70%),
+    radial-gradient(34% 26% at -8% 88%,rgba(var(--accent-rgb),.06),transparent 70%);
+  background-attachment:fixed;
+}
+/* ترويسة */
+.header{box-shadow:0 1px 0 rgba(var(--accent-rgb),.12),0 14px 30px -22px rgba(0,0,0,.9)}
+.header-title{text-shadow:0 0 22px var(--glow-soft)}
+.role-chip{box-shadow:0 0 0 1px rgba(var(--accent-rgb),.28),0 0 18px -4px var(--glow-soft)}
+.sync-state i{animation:soft-pulse 3.2s ease-in-out infinite}
+/* بطاقات */
+.card,.mcard,.strip,.tier,.chest-hero,.daynav{border-radius:20px;transition:border-color .25s var(--ease),box-shadow .25s var(--ease),transform .25s var(--ease)}
+.card,.mcard{border:1px solid rgba(var(--accent-rgb),.11);box-shadow:0 14px 34px -26px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.04)}
+.mcard:hover,.list-row:hover,.menu-item:hover{border-color:rgba(var(--accent-rgb),.3)}
+.mcard:active,.menu-item:active,.btn:active,.nav-btn:active{transform:scale(.975)}
+.mcard:hover{box-shadow:0 14px 34px -22px rgba(0,0,0,.95),0 0 26px -10px var(--glow)}
+.menu-item,.list-row{transition:background .2s var(--ease)}
+.menu-item:hover,.list-row:hover{background:rgba(var(--accent-rgb),.05)}
+.menu-ico,.avatar{box-shadow:0 0 18px -6px var(--glow-soft),inset 0 1px rgba(255,255,255,.1)}
+/* أزرار */
+.btn{transition:box-shadow .25s var(--ease),transform .15s var(--ease),filter .2s;border-radius:14px}
+.btn-gold{box-shadow:inset 0 1px rgba(255,255,255,.38),0 8px 26px -10px var(--glow),0 0 0 1px rgba(var(--accent-rgb),.35)}
+.btn-gold:hover:not(:disabled){box-shadow:inset 0 1px rgba(255,255,255,.45),0 10px 32px -8px var(--glow),0 0 22px -2px var(--glow-soft);filter:brightness(1.05)}
+.btn:disabled{opacity:.45;box-shadow:none;filter:saturate(.6)}
+.icon-btn{transition:background .2s,box-shadow .2s}
+.icon-btn:hover{background:rgba(var(--accent-rgb),.09)}
+.icon-btn.bordered{border-color:rgba(var(--accent-rgb),.26)}
+/* حقول */
+.input,.search{transition:border-color .2s,box-shadow .25s var(--ease),background .2s;border-radius:14px}
+.input:focus,.search:focus-within{outline:none;border-color:rgba(var(--accent-rgb),.55);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.13),0 0 24px -6px var(--glow)}
+:focus-visible{outline:2px solid rgba(var(--accent-rgb),.8);outline-offset:3px;border-radius:10px}
+/* التنقل السفلي */
+.nav{background:rgba(9,10,14,.86);backdrop-filter:blur(18px) saturate(140%);border-top:1px solid rgba(var(--accent-rgb),.13);box-shadow:0 -14px 30px -22px rgba(0,0,0,.95)}
+.nav-btn{position:relative;transition:color .25s,transform .15s var(--ease)}
+.nav-btn.on{color:var(--gold-hi);text-shadow:0 0 14px var(--glow)}
+.nav-btn.on svg{filter:drop-shadow(0 0 7px var(--glow))}
+.nav-btn.on::before{content:"";position:absolute;top:0;width:36px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold-hi),transparent);box-shadow:0 0 14px 1px var(--glow)}
+/* نوافذ منبثقة */
+.sheet-wrap{background:rgba(3,4,6,.66);backdrop-filter:blur(7px)}
+.sheet{border-top:1px solid rgba(var(--accent-rgb),.3);box-shadow:0 -22px 60px -18px rgba(0,0,0,.9),0 -1px 36px -10px var(--glow)}
+.sheet-head{gap:10px}
+.sheet-head .sheet-title{flex:1;min-width:0}
+.sheet-back{flex:none}
+/* ملاحظات وشارات */
+.note{border-radius:16px;box-shadow:inset 0 1px rgba(255,255,255,.03)}
+.note.gold{box-shadow:inset 0 1px rgba(255,255,255,.04),0 0 30px -16px var(--glow)}
+.toast{box-shadow:0 16px 40px -14px rgba(0,0,0,.9),0 0 26px -6px var(--glow)}
+/* أزرار مزدوجة */
+.btn-pair{display:grid;grid-template-columns:1.6fr 1fr;gap:10px}
+.btn-pair .btn{width:100%;justify-content:center}
+/* منتقي الصلاحيات */
+.perm-box{display:flex;flex-direction:column;gap:10px}
+.perm-full,.perm-item{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:1px solid rgba(var(--accent-rgb),.16);background:rgba(255,255,255,.025);border-radius:16px;padding:12px 14px;color:var(--text);transition:border-color .2s,box-shadow .25s var(--ease),background .2s}
+.perm-full span{flex:1;min-width:0;display:flex;flex-direction:column}
+.perm-full small{color:var(--muted);font-size:12px;font-weight:400}
+.perm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.perm-item{padding:11px 12px;font-size:13.5px;border-radius:14px}
+.perm-item span{flex:1;min-width:0;line-height:1.35}
+.perm-check{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(var(--accent-rgb),.4);display:grid;place-items:center;flex:none;color:var(--on-accent)}
+.perm-full.on,.perm-item.on{border-color:rgba(var(--accent-rgb),.6);background:linear-gradient(135deg,rgba(var(--accent-rgb),.14),rgba(var(--accent-rgb),.04));box-shadow:0 0 26px -10px var(--glow),inset 0 1px rgba(255,255,255,.06)}
+.perm-full.on .perm-check,.perm-item.on .perm-check{background:var(--gold-hi);border-color:var(--gold-hi);box-shadow:0 0 12px var(--glow)}
+.perm-full>svg,.perm-item>svg{color:var(--gold);flex:none}
+/* حركة */
+@keyframes page-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes row-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes soft-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes sheet-up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.main>*{animation:page-in .42s var(--ease) both}
+.main>*:nth-child(2){animation-delay:.04s}.main>*:nth-child(3){animation-delay:.08s}.main>*:nth-child(4){animation-delay:.12s}.main>*:nth-child(n+5){animation-delay:.16s}
+.divide>*,.grid>.mcard{animation:row-in .38s var(--ease) both}
+.divide>*:nth-child(2),.grid>.mcard:nth-child(2){animation-delay:.03s}.divide>*:nth-child(3),.grid>.mcard:nth-child(3){animation-delay:.06s}.divide>*:nth-child(4),.grid>.mcard:nth-child(4){animation-delay:.09s}.divide>*:nth-child(n+5),.grid>.mcard:nth-child(n+5){animation-delay:.12s}
+.sheet{animation:sheet-up .3s var(--ease) both}
+@media(prefers-reduced-motion:reduce){.main>*,.divide>*,.grid>.mcard,.sheet,.sync-state i{animation:none!important}.btn,.card,.mcard,.input{transition:none!important}}
