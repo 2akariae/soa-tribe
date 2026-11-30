@@ -373,7 +373,6 @@ const SPLASH_LOOK = { intensity: 0, grain: .025, push: .08 };
 const SPL = { storm: 60, collapse: 420, reveal: 650, word: 1050, open: 1650, done: 2450 };
 function Splash({ onDone }) {
   const [phase, setPhase] = useState(0);
-  const cv = useRef(null);
   const reduce = useMemo(() => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
   useEffect(() => {
     const T = reduce ? { storm: 20, collapse: 60, reveal: 100, word: 180, open: 260, done: 500 } : SPL;
@@ -387,370 +386,6 @@ function Splash({ onDone }) {
       setTimeout(() => { unboot(); onDone(); }, T.done)
     ];
     return () => ids.forEach(clearTimeout);
-  }, []);
-  useEffect(() => {
-    if (reduce || SPLASH_LOOK.intensity <= 0) return;
-    const c = cv.current;
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    const t0 = performance.now();
-    let raf, W = 0, H = 0, dpr = 1, last = t0, qs = 1, lowQ = 0, avgMs = 16, fr = 0;
-    const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.25) * qs;
-      W = window.innerWidth;
-      H = window.innerHeight;
-      c.width = Math.round(W * dpr);
-      c.height = Math.round(H * dpr);
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-    const sprite = (stops) => {
-      const k = document.createElement("canvas");
-      k.width = k.height = 64;
-      const g = k.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      stops.forEach(([o, col]) => gr.addColorStop(o, col));
-      g.fillStyle = gr;
-      g.fillRect(0, 0, 64, 64);
-      return k;
-    };
-    const LOOK = SPLASH_LOOK;
-    const puff = (rgb, a0) => {
-      const k = document.createElement("canvas");
-      k.width = k.height = 96;
-      const g = k.getContext("2d");
-      for (let i = 0; i < 11; i++) {
-        const ang = Math.random() * 6.283, d = Math.random() * 28, x = 48 + Math.cos(ang) * d, y = 48 + Math.sin(ang) * d, r = 14 + Math.random() * 24;
-        const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, `rgba(${rgb},${a0 * (.5 + Math.random() * .5)})`);
-        gr.addColorStop(1, `rgba(${rgb},0)`);
-        g.fillStyle = gr;
-        g.fillRect(0, 0, 96, 96);
-      }
-      return k;
-    };
-    const DUST = [0, 1, 2, 3].map(() => puff("104,108,120", .27));
-    const SOOT = [0, 1, 2].map(() => puff("7,9,13", .34));
-    const SPARK = sprite([[0, "rgba(244,248,255,1)"], [.3, "rgba(170,194,232,.5)"], [1, "rgba(170,194,232,0)"]]);
-    const EMBER = sprite([[0, "rgba(255,126,84,1)"], [.3, "rgba(214,62,46,.5)"], [1, "rgba(214,62,46,0)"]]);
-    const cloud = (() => {
-      const k = document.createElement("canvas");
-      k.width = k.height = 512;
-      const g = k.getContext("2d");
-      for (let i = 0; i < 46; i++) {
-        const a = Math.random() * 6.283, d = Math.random() * 210, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, r = 50 + Math.random() * 90, l = 38 + Math.random() * 34;
-        const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, `rgba(${l - 2},${l + 4},${l + 16},.34)`);
-        gr.addColorStop(1, `rgba(${l - 6},${l},${l + 8},0)`);
-        g.fillStyle = gr;
-        g.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-      g.globalCompositeOperation = "destination-in";
-      const m = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-      m.addColorStop(0, "#000");
-      m.addColorStop(.7, "rgba(0,0,0,.8)");
-      m.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = m;
-      g.fillRect(0, 0, 512, 512);
-      return k;
-    })();
-    const N = Math.max(300, Math.min(460, Math.round(W * H / 760)));
-    const P = Array.from({ length: N }, () => {
-      const q = Math.random(), kind = q < .56 ? 0 : q < .84 ? 1 : q < .96 ? 2 : 3;
-      return {
-        t: Math.random(), th: Math.random() * 6.283, r0: kind === 1 ? .22 + Math.random() * .5 : .7 + Math.random() * .6, vy: .05 + Math.random() * .1, w: .75 + Math.random() * .5,
-        kind, pi: Math.floor(Math.random() * 4), rot: Math.random() * 6.283, rs: (Math.random() - .5) * 1.2,
-        sz: kind === 0 ? 46 + Math.random() * 60 : kind === 1 ? 40 + Math.random() * 44 : 3 + Math.random() * 5,
-        a0: kind === 0 ? .6 : kind === 1 ? .66 : .9, ba: Math.random() * 6.283, bs: 80 + Math.random() * 380,
-        x: 0, y: 0, a: 0, s: 0, f: false
-      };
-    });
-    const SK = Array.from({ length: 40 }, () => ({ th: Math.random() * 6.283, rr: .1 + Math.random() * .42, sz: 80 + Math.random() * 90, w: .5 + Math.random() * .6, pi: Math.floor(Math.random() * 4) }));
-    const DB = Array.from({ length: 36 }, () => ({ t: .03 + Math.random() * .7, th: Math.random() * 6.283, r0: .85 + Math.random() * .5, w: 1.1 + Math.random() * .9, sz: 1.2 + Math.random() * 2.2, rot: Math.random() * 6.283, rs: (Math.random() - .5) * 14, px: 0, py: 0 }));
-    const SR = Array.from({ length: 10 }, () => ({ t0: .05 + Math.random() * .55, th0: Math.random() * 6.283, len: .12 + Math.random() * .16, r0: .9 + Math.random() * .3, w: 1 + Math.random() * .6 }));
-    const AE = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), v: .25 + Math.random() * .6, ph: Math.random() * 6.283, r: 3 + Math.random() * 5 }));
-    const FG = Array.from({ length: 5 }, () => ({ x: Math.random() * 1.3, y: .1 + Math.random() * .8, v: .25 + Math.random() * .5, s: 170 + Math.random() * 190, pi: Math.floor(Math.random() * 4), a: .08 + Math.random() * .1 }));
-    const BT = [900, 1500, 2050];
-    let boltIdx = -1, bolt = null, sim = 0;
-    const mkBolt = (cx, baseY) => {
-      const sx = cx + (Math.random() - .5) * W * .6, ex = cx + (Math.random() - .5) * W * .35, ey = baseY * .85, n = 9, pts = [];
-      for (let i = 0; i <= n; i++) {
-        const t = i / n;
-        pts.push([sx + (ex - sx) * t + (i && i < n ? (Math.random() - .5) * W * .12 : 0), ey * t]);
-      }
-      const o = pts[4], br = [o];
-      for (let i = 1; i <= 4; i++) br.push([o[0] + i * (Math.random() - .3) * W * .06, o[1] + i * H * .05]);
-      return { pts, br, ex };
-    };
-    const strokeBolt = (pts) => {
-      ctx.beginPath();
-      pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
-      ctx.stroke();
-    };
-    const tick = (now) => {
-      const e = now - t0, rawMs = now - last, dt = Math.min(.034, rawMs / 1000);
-      last = now;
-      // جودة تتكيّف تلقائياً: إن كان الجهاز بطيئاً تنخفض الدقة والتفاصيل بدل أن يتقطّع الدخول
-      avgMs = avgMs * .9 + rawMs * .1;
-      fr++;
-      if (fr > 24 && lowQ < 2 && avgMs > (lowQ ? 42 : 30)) { lowQ++; qs = lowQ === 1 ? .75 : .55; resize(); fr = 0; avgMs = 16; }
-      // زمن سينمائي: بداية بطيئة، لحظة slow-motion قبل الانهيار، ثم تسارع سريع نحو الوميض
-      let tsv = 1;
-      if (e < 1200) tsv = .6 + .4 * (e / 1200);
-      else {
-        const k = e - (SPL.collapse - 400);
-        if (k > 0 && k < 900) tsv = 1 - .6 * Math.sin(Math.PI * k / 900);
-        else if (e >= SPL.collapse + 500) tsv = 1.5;
-      }
-      const dtm = dt * tsv;
-      sim += dtm * 1000;
-      const u = clamp(W / 390, .8, 1.6);
-      const baseY = H * .74, topY = H * .10, Hf = baseY - topY, cx = W / 2, ly = H / 2 - 58;
-      const Rmax = W * .46, Rmin = W * .02;
-      const g = 1 - Math.pow(1 - clamp((e - 200) / 1500), 3);
-      const cl = clamp((e - SPL.collapse) / (SPL.reveal - SPL.collapse)), c3 = cl * cl * cl;
-      const b = Math.max(0, (e - SPL.reveal) / 1000);
-      const jolt = e > SPL.reveal && e < SPL.reveal + 500 ? 12 * (1 - (e - SPL.reveal) / 500) : 0;
-      const sh = g * (1 - cl) * 1.4 + c3 * 5 + jolt;
-      const ox = (Math.random() - .5) * 2 * sh, oy = (Math.random() - .5) * 2 * sh;
-      const pk = clamp(e / SPL.reveal), camS = 1 + LOOK.push * pk * pk * (3 - 2 * pk);
-      const sFar = 1 + (camS - 1) * .35, sNear = 1 + (camS - 1) * 2.4;
-      const camX = Math.sin(sim * .0009) * 3 * g, camY = Math.cos(sim * .0007) * 2 * g;
-      let curS = 1;
-      const tx = () => cx * (1 - curS) + ox + camX, ty = () => ly * (1 - curS) + oy + camY;
-      const base = () => ctx.setTransform(dpr * curS, 0, 0, dpr * curS, tx() * dpr, ty() * dpr);
-      const setCam = (sc) => { curS = sc; base(); };
-      const setRot = (x, y, rot) => {
-        const cs = Math.cos(rot) * curS, sn = Math.sin(rot) * curS;
-        ctx.setTransform(dpr * cs, dpr * sn, -dpr * sn, dpr * cs, (curS * x + tx()) * dpr, (curS * y + ty()) * dpr);
-      };
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, c.width, c.height);
-      base();
-      let lit = 0;
-      for (let i = 0; i < BT.length; i++) {
-        const k = e - BT[i];
-        if (k >= 0 && k < 230) {
-          if (boltIdx !== i) { boltIdx = i; bolt = mkBolt(cx, baseY); }
-          if (k < 70 || k > 100 && k < 200) lit = 1;
-        }
-      }
-      const putPuff = (img, x, y, s, rot, alpha, sq) => {
-        const hh = s * (sq || 1);
-        ctx.globalAlpha = alpha;
-        setRot(x, y, rot);
-        ctx.drawImage(img, -s / 2, -hh / 2, s, hh);
-      };
-      const fpos = (t, th, r0) => {
-        const R0 = (Rmin + (Rmax - Rmin) * Math.pow(t, 1.8)) * r0;
-        const R = R0 * (1 - c3 * .96);
-        const bend = (Math.sin(sim * .0007 + t * 2.4) * .06 + Math.sin(sim * .0013 - t * 5) * .024 + t * t * .035 * Math.sin(sim * .0004)) * W * t;
-        const sn = Math.sin(th);
-        let x = cx + bend * (1 - cl) + Math.cos(th) * R, y = baseY - t * Hf * g + sn * R * .2;
-        if (cl > 0) { x += (cx - x) * c3; y += (ly - y) * c3; }
-        return [x, y, sn, R0];
-      };
-      // طبقة بعيدة: سحب (حركة أقل + نعومة)
-      setCam(sFar);
-      if (lit) { ctx.fillStyle = `rgba(170,190,255,${.14 * LOOK.intensity})`; ctx.fillRect(-W, -H, W * 3, H * 3); }
-      const cloudFade = b > 0 ? Math.max(0, 1 - b / 1.2) : 1;
-      if (g > 0 && cloudFade > 0) {
-        const sz = W * 2.2;
-        ctx.save();
-        ctx.translate(cx, topY + H * .03);
-        ctx.scale(1, .42);
-        ctx.globalAlpha = (.75 * g * (1 - c3 * .8) + lit * .25) * cloudFade;
-        ctx.rotate(sim * .00014);
-        ctx.drawImage(cloud, -sz / 2, -sz / 2, sz, sz);
-        ctx.rotate(-sim * .00014 * 2.6);
-        ctx.globalAlpha *= .8;
-        ctx.drawImage(cloud, -sz * .4, -sz * .4, sz * .8, sz * .8);
-        ctx.restore();
-        base();
-        ctx.globalAlpha = 1;
-      }
-      setCam(camS);
-      if (lit && bolt) {
-        ctx.lineJoin = "round";
-        [[8, "rgba(150,180,255,.12)"], [3.5, "rgba(190,210,255,.38)"], [1.4, "rgba(255,255,255,.95)"]].forEach(([w, col]) => {
-          ctx.lineWidth = w; ctx.strokeStyle = col; strokeBolt(bolt.pts); strokeBolt(bolt.br);
-        });
-        const by = baseY * .8, rg = ctx.createRadialGradient(bolt.ex, by, 0, bolt.ex, by, W * .55);
-        rg.addColorStop(0, `rgba(190,210,255,${.28 * LOOK.intensity})`);
-        rg.addColorStop(1, "rgba(190,210,255,0)");
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = rg;
-        ctx.fillRect(bolt.ex - W * .55, by - W * .55, W * 1.1, W * 1.1);
-        ctx.globalCompositeOperation = "source-over";
-      }
-      if (g > 0 && b < 1) {
-        const bg = ctx.createRadialGradient(cx, baseY, 0, cx, baseY, W * .5);
-        bg.addColorStop(0, "rgba(96,106,128,.38)");
-        bg.addColorStop(1, "rgba(96,106,128,0)");
-        ctx.save();
-        ctx.translate(0, baseY);
-        ctx.scale(1, .18);
-        ctx.translate(0, -baseY);
-        ctx.globalAlpha = g * (1 - c3);
-        ctx.fillStyle = bg;
-        ctx.fillRect(cx - W * .5, baseY - W * .5, W, W);
-        ctx.restore();
-        base();
-        ctx.globalAlpha = 1;
-      }
-      if (b < 2.8) {
-        let pidx = 0;
-        for (const p of P) {
-          p.sk = lowQ >= 1 && (pidx % 3 === 0 || lowQ >= 2 && pidx % 2 === 0);
-          pidx++;
-          p.t += p.vy * dtm * (1 + cl * 3);
-          if (p.t > 1) p.t -= 1;
-          p.rot += p.rs * dtm;
-          const t = p.t, [x0, y0, sn, R0] = fpos(t, p.th, p.r0), front = (sn + 1) / 2;
-          p.th += 5.2 * p.w / (.22 + R0 / Rmax) * dtm * (1 + cl * 2.5);
-          const lk = lit && bolt ? clamp(1 - Math.abs(x0 - bolt.ex) / (W * .55)) : 0;
-          let x = x0, y = y0;
-          let a = p.a0 * g * (.45 + .55 * front) * clamp((1 - t) / .12) * clamp(t / .05) * LOOK.intensity;
-          a = p.kind >= 2 ? Math.min(1, a * (1 + cl * .7)) : Math.min(1, a * (1 - cl * .75) * (1 + lk * .8));
-          let s = p.sz * u * (.6 + t * .9) * (1 - c3 * .5);
-          if (b > 0) {
-            const eb = 1 - Math.exp(-b * 2.6), em = p.kind >= 2;
-            x = cx + Math.cos(p.ba) * p.bs * eb * u;
-            y = ly + Math.sin(p.ba) * p.bs * eb * u * .9 - (em ? b * b * 14 * u : 0);
-            a = p.a0 * Math.max(0, 1 - b / (em ? 2.6 : 1.3)) * (em ? 1 : .5);
-            s *= 1 + b * .6;
-          }
-          p.x = x; p.y = y; p.a = a; p.s = s; p.f = front >= .5; p.lk = lk;
-        }
-        for (const k of SK) k.th += 2.2 * k.w * dtm * (1 + cl * 2);
-        const skirt = (front) => {
-          if (b > 0) return;
-          ctx.globalCompositeOperation = "source-over";
-          for (const k of SK) {
-            const sn = Math.sin(k.th);
-            if (sn >= 0 !== front) continue;
-            const R = k.rr * W * (1 - c3 * .96);
-            let x = cx + Math.cos(k.th) * R, y = baseY + sn * R * .13;
-            if (cl > 0) { x += (cx - x) * c3; y += (ly - y) * c3; }
-            const rag = .85 + .15 * Math.sin(sim * .003 + k.th * 3);
-            putPuff(DUST[k.pi], x, y, k.sz * u * (1 - c3 * .5) * rag, 0, Math.min(1, .2 * g * (1 - c3) * (front ? 1 : .6) * (1 + lit * .25) * LOOK.intensity), .62);
-          }
-          base();
-        };
-        const pass = (front, add) => {
-          ctx.globalCompositeOperation = add ? "lighter" : "source-over";
-          for (const p of P) {
-            if (p.f !== front || p.kind >= 2 !== add || p.a < .01 || p.sk && p.kind < 2 || b > 0 && p.kind < 2) continue;
-            if (add) {
-              ctx.globalAlpha = p.a;
-              ctx.drawImage(p.kind === 2 ? SPARK : EMBER, p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
-            } else putPuff(p.kind === 0 ? DUST[p.pi] : SOOT[p.pi % 3], p.x, p.y, p.s, p.rot, p.a);
-          }
-          base();
-        };
-        const rim = () => {
-          if (b > 0 || g < .05 || lowQ) return;
-          const a = (.05 + lit * .28) * g * (1 - c3) * LOOK.intensity;
-          ctx.globalCompositeOperation = "source-over";
-          ctx.lineJoin = "round";
-          [0, Math.PI].forEach((th) => {
-            ctx.beginPath();
-            for (let j = 0; j <= 20; j++) { const [x, y] = fpos(j / 20, th, 1.04); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-            ctx.strokeStyle = `rgba(170,200,255,${a * .5})`; ctx.lineWidth = 6; ctx.stroke();
-            ctx.strokeStyle = `rgba(210,226,255,${a})`; ctx.lineWidth = 1.2; ctx.stroke();
-          });
-        };
-        const debris = () => {
-          if (b > 0 || lowQ) return;
-          ctx.globalCompositeOperation = "source-over";
-          for (const d of DB) {
-            const [x, y, sn, R0] = fpos(d.t, d.th, d.r0), al = (.5 + .4 * (sn + 1) / 2) * g * (1 - c3);
-            d.th += 7 * d.w / (.22 + R0 / Rmax) * dtm * (1 + cl * 2.5);
-            d.rot += d.rs * dtm;
-            if (d.px && Math.abs(d.px - x) < 90) {
-              ctx.strokeStyle = `rgba(150,156,168,${.2 * al})`;
-              ctx.lineWidth = d.sz * .5;
-              ctx.beginPath(); ctx.moveTo(d.px, d.py); ctx.lineTo(x, y); ctx.stroke();
-            }
-            d.px = x; d.py = y;
-            ctx.fillStyle = lit ? `rgba(176,186,206,${al})` : `rgba(78,82,92,${al})`;
-            setRot(x, y, d.rot);
-            ctx.fillRect(-d.sz, -d.sz * .45, d.sz * 2, d.sz * .9);
-          }
-          base();
-        };
-        const streaks = () => {
-          if (b > 0 || lowQ) return;
-          ctx.globalCompositeOperation = "source-over";
-          ctx.lineWidth = 1;
-          for (const s of SR) {
-            s.th0 += 3.4 * s.w * dtm * (1 + cl * 2.5);
-            ctx.beginPath();
-            let started = false;
-            for (let j = 0; j <= 10; j++) {
-              const [x, y, sn] = fpos(clamp(s.t0 + j * s.len / 10), s.th0 + j * .22, s.r0);
-              if (sn < -.2) { started = false; continue; }
-              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
-            }
-            ctx.strokeStyle = `rgba(210,222,240,${.1 * g * (1 - c3) + lit * .1})`;
-            ctx.stroke();
-          }
-        };
-        skirt(false);
-        pass(false, false); pass(false, true);
-        rim();
-        pass(true, false); pass(true, true);
-        debris();
-        streaks();
-        skirt(true);
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 1;
-      }
-      // طبقة قريبة: غبار وحطام كبير غير واضح (عمق الميدان) يعبر الكادر بسرعة
-      if (b < .1 && g > .3 && !lowQ) {
-        setCam(sNear);
-        ctx.globalCompositeOperation = "source-over";
-        for (const f of FG) {
-          f.x -= f.v * dtm * .55;
-          if (f.x < -.35) { f.x = 1.35; f.y = .1 + Math.random() * .8; }
-          putPuff(f.pi % 2 ? SOOT[f.pi % 3] : DUST[f.pi], f.x * W, f.y * H, f.s * u, 0, f.a * g * (1 - cl) * 1.2 * LOOK.intensity, 1);
-        }
-        setCam(camS);
-      }
-      const gk = b > 0 ? Math.max(0, 1 - b / .9) : c3;
-      if (gk > .01) {
-        const rad = (30 + c3 * 150) * u, gr = ctx.createRadialGradient(cx, ly, 0, cx, ly, rad);
-        gr.addColorStop(0, "rgba(244,248,255,1)");
-        gr.addColorStop(.35, "rgba(170,194,232,.55)");
-        gr.addColorStop(1, "rgba(120,150,200,0)");
-        ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = gk * .95;
-        ctx.fillStyle = gr;
-        ctx.fillRect(cx - rad, ly - rad, rad * 2, rad * 2);
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 1;
-      }
-      if (b > .6) {
-        const ramp = clamp((b - .6) / .8);
-        ctx.globalCompositeOperation = "lighter";
-        AE.forEach((q) => {
-          q.y -= q.v * dt * .06; q.ph += dt * 1.1;
-          if (q.y < -.05) { q.y = 1.05; q.x = Math.random(); }
-          const fade = clamp(q.y / .3) * clamp((1.05 - q.y) / .15);
-          ctx.globalAlpha = ramp * fade * (.55 + .45 * Math.sin(q.ph * 3));
-          const r = q.r * u;
-          ctx.drawImage(SPARK, q.x * W + Math.sin(q.ph) * 12 - r, q.y * H - r, r * 2, r * 2);
-        });
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 1;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-    };
   }, []);
   const cls = Array.from({ length: phase }, (_, i) => "ph" + (i + 1)).join(" ");
   const h = React.createElement;
@@ -770,7 +405,6 @@ function Splash({ onDone }) {
     h("div", { className: "splash-light" }),
     h("div", { className: "splash-dustfall" }),
     layer("l"), layer("r"), brand,
-    h("canvas", { ref: cv }),
     h("div", { className: "splash-grade" }),
     h("div", { className: "splash-flash" }),
     h("div", { className: "splash-flash fr" }),
@@ -1025,6 +659,23 @@ function MemberSheet({ id, onClose }) {
   if (mode === "kick") return /* @__PURE__ */ React.createElement(Sheet, { title: "طرد العضو", onClose: () => setMode("view") }, /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "UserX", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "سيُحذف ", m.name, " من القائمة ويُضاف معرّفه إلى قائمة الطرد، فلا يمكن تسجيله من جديد.")), /* @__PURE__ */ React.createElement(Field, { label: "سبب الطرد" }, /* @__PURE__ */ React.createElement("textarea", { id: "kick-reason", className: "input", value: kickReason, onChange: (e) => setKickReason(e.target.value), placeholder: "مثال: غياب طويل بلا عذر" })), !validId(m.weid) ? /* @__PURE__ */ React.createElement("div", { className: "status-line bad" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 16 }), "معرّف هذا العضو تالف فلا يمكن حظره. عدّل المعرّف أولاً، أو احذف التسجيل إن كان خطأ إدخال.") : null, /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "UserX", className: "btn-block", disabled: !validId(m.weid), onClick: kick }, "تأكيد الطرد")));
   return /* @__PURE__ */ React.createElement(Sheet, { title: "بطاقة العضو", onClose }, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("div", { className: "avatar", style: { width: 54, height: 54, fontSize: 24 } }, initial(m.name)), /* @__PURE__ */ React.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 18 } }, m.name), /* @__PURE__ */ React.createElement("div", { className: "member-badges member-badges-spaced" }, /* @__PURE__ */ React.createElement(Badge, { tone: "gold", icon: isL ? "Crown" : void 0 }, m.rank), acct && !isL ? /* @__PURE__ */ React.createElement(Badge, { tone: "mute", icon: "Shield" }, R(acct.role) ? R(acct.role).label : "حساب") : null, m.fake ? /* @__PURE__ */ React.createElement(Badge, { tone: "fake", icon: "UserX" }, "حساب وهمي") : null, low ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : null, pts !== void 0 && !low && !m.fake ? /* @__PURE__ */ React.createElement(Badge, { tone: "ok", icon: "Check" }, "نشط") : null))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { paddingBlock: 4 } }, /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "معرّف WePlay"), /* @__PURE__ */ React.createElement("span", { className: "row" }, /* @__PURE__ */ React.createElement(IdText, { id: m.weid }), validId(m.weid) ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", style: { width: 32, height: 32 }, "aria-label": "نسخ المعرّف", onClick: () => copyText(m.weid, notify) }, /* @__PURE__ */ React.createElement(Icon, { n: "Copy", size: 16 })) : null)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "تاريخ الانضمام"), /* @__PURE__ */ React.createElement("span", null, fmtFull(m.joined))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "نشاط هذا الأسبوع"), /* @__PURE__ */ React.createElement("span", { className: `mono ${low ? "t-danger" : ""}` }, pts === void 0 ? "لم يُسجَّل" : nf(pts))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "سرقات هذا الأسبوع"), /* @__PURE__ */ React.createElement("span", { className: "mono" }, stealWeek(db, wk, m.id))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "إجمالي السرقات (لا يُمسح)"), /* @__PURE__ */ React.createElement("span", { className: "mono" }, steal)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "الحضور اليوم"), /* @__PURE__ */ React.createElement("span", null, !attRec ? "لم يُسجَّل" : attRec.out ? `انصرف ${fmtTime(attRec.out)}` : `حاضر${attRec.in ? " منذ " + fmtTime(attRec.in) : ""}`)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "الإنذارات"), /* @__PURE__ */ React.createElement("span", { className: warns.length ? "t-danger" : "" }, warns.length))), /* @__PURE__ */ React.createElement("div", { className: "account-grid account-grid-2" }, !isL ? /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "ShieldAlert", onClick: () => setMode("warn") }, "إصدار إنذار") : null, /* @__PURE__ */ React.createElement(Btn, { icon: present ? "RotateCcw" : "UserCheck", onClick: togglePresent }, present ? "إلغاء الحضور" : "تسجيل حضور"), canEdit ? /* @__PURE__ */ React.createElement(Btn, { icon: "Pencil", onClick: startEdit }, "تعديل البيانات") : null, canAdmin ? /* @__PURE__ */ React.createElement(Btn, { icon: "ShieldCheck", onClick: openRank }, "الرتبة والصلاحية") : null, can.steal(me) && steal > 0 ? /* @__PURE__ */ React.createElement(ConfirmBtn, { icon: "RotateCcw", label: "تصفير سرقات العضو", onConfirm: resetMemberSteal }) : null, canEdit && !isL ? /* @__PURE__ */ React.createElement(Btn, { icon: "UserX", onClick: toggleFake }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي") : null, canEdit && !isL ? /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "Ban", className: "btn-block", style: { gridColumn: "1 / -1" }, onClick: () => setMode("kick") }, "طرد العضو") : null, canEdit && !isL ? /* @__PURE__ */ React.createElement(ConfirmBtn, { icon: "Trash2", label: "حذف التسجيل (خطأ إدخال)", className: "btn-block", style: { gridColumn: "1 / -1" }, onConfirm: remove }) : null), warns.length ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "h-sec", style: { fontSize: 15, marginBottom: 6 } }, "سجل الإنذارات"), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, warns.slice(0, 5).map((w) => /* @__PURE__ */ React.createElement("div", { key: w.id, className: "list-row" }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name", style: { whiteSpace: "normal" } }, w.reason), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, fmtFull(w.date), " · بواسطة ", w.by)))))) : null);
 }
+function Alerts({ go }) {
+  const { db } = useApp();
+  const wk = currentWeekKey();
+  const act = db.activity[wk] || {};
+  const rec = db.members.filter((m) => act[m.id] !== void 0);
+  const low = rec.filter((m) => act[m.id] < THRESHOLD).length;
+  const missing = rec.length ? db.members.length - rec.length : 0;
+  const bad = db.members.filter((m) => !validId(m.weid)).length;
+  const soon = db.events.filter((e) => e.date === todayKey() || e.date === addDays(todayKey(), 1));
+  const items = [];
+  if (low) items.push({ icon: "AlertTriangle", tone: "bad", text: `${low} \u0639\u0636\u0648 \u062A\u062D\u062A ${THRESHOLD} \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639`, to: "activity" });
+  if (missing > 0) items.push({ icon: "Activity", tone: "", text: `${missing} \u0639\u0636\u0648 \u0628\u062F\u0648\u0646 \u0646\u0634\u0627\u0637 \u0645\u0633\u062C\u0651\u0644 \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639`, to: "activity" });
+  if (bad) items.push({ icon: "Ban", tone: "bad", text: `${bad} \u0645\u0639\u0631\u0651\u0641 \u062A\u0627\u0644\u0641 \u064A\u062D\u062A\u0627\u062C \u062A\u0635\u062D\u064A\u062D\u0627\u064B` });
+  soon.forEach((e) => items.push({ icon: "CalendarDays", tone: "", text: `${e.title || e.name || "\u0641\u0639\u0627\u0644\u064A\u0629"} ${e.date === todayKey() ? "\u0627\u0644\u064A\u0648\u0645" : "\u063A\u062F\u0627\u064B"}${e.time ? " " + e.time : ""}` }));
+  if (!items.length) return null;
+  return /* @__PURE__ */ React.createElement("div", { className: "card alerts", style: { paddingBlock: 6 } }, items.map((a, i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i, className: "alert-row", disabled: !a.to, onClick: () => a.to && go(a.to) }, /* @__PURE__ */ React.createElement(Icon, { n: a.icon, size: 18, className: a.tone === "bad" ? "t-bad" : "t-gold" }), /* @__PURE__ */ React.createElement("span", null, a.text), a.to ? /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 16, className: "t-mute" }) : null)));
+}
 function Home({ openMember, go }) {
   const { db, me, mutate, notify } = useApp();
   const t = todayKey(), wk = currentWeekKey();
@@ -1073,7 +724,7 @@ function Home({ openMember, go }) {
     notify("تم مسح البيانات التجريبية، ابدأ بتسجيل الأعضاء");
   };
   const [askClear, setAskClear] = useState(false);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, db.demo ? /* @__PURE__ */ React.createElement("div", { className: "note gold" }, /* @__PURE__ */ React.createElement(Icon, { n: "Info", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, askClear ? /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement(Btn, { kind: "danger", className: "btn-sm", icon: "Trash2", onClick: clearDemo }, "تأكيد المسح"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", onClick: () => setAskClear(false) }, "إلغاء")) : /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Trash2", onClick: () => setAskClear(true) }, "مسح البيانات التجريبية")) : null)) : null, counts.bad && can.members(me) ? /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, counts.bad, " ", counts.bad === 1 ? "عضو" : "أعضاء", " بمعرّف WePlay تالف (نص طويل أو رموز غير مسموحة). افتح بطاقة العضو ثم «تعديل البيانات» لتصحيح المعرّف، أو احذف التسجيل إن كان خطأ إدخال.", /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("bad") }, "عرض التالفين")))) : null, counts.fake ? /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "UserX", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, counts.fake, " حساب وهمي معلّم في قائمة الأعضاء. يظهر هذا التنبيه لجميع المشرفين."), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("fake") }, "عرض الحسابات")) : null, /* @__PURE__ */ React.createElement("div", { className: "strip", "aria-label": "ملخص القبيلة" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, /* @__PURE__ */ React.createElement(CountUp, { value: counts.all, ms: 800, fmt: String })), /* @__PURE__ */ React.createElement("small", null, "عضو")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: counts.warn ? "t-danger" : "" }, counts.warn), /* @__PURE__ */ React.createElement("small", null, "تحت ", THRESHOLD)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(stealToday)), /* @__PURE__ */ React.createElement("small", null, "سرقات الأسبوع")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, chestsWeek), /* @__PURE__ */ React.createElement("small", null, "صناديق الأسبوع"))), recorded.length ? /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginTop: -6 } }, "متوسط النشاط هذا الأسبوع: ", /* @__PURE__ */ React.createElement("b", { className: "mono t-gold" }, nf(avg))) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "member-search", value: q, onChange: setQ }), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "تصفية الأعضاء" }, [["all", "الكل"], ["staff", "الإدارة"], ["active", "نشط"], ["warn", "تحذير"], ["fake", "وهمي"], ...counts.bad ? [["bad", "معرّف تالف"]] : []].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${ff === k ? "on" : ""}`, onClick: () => setF(k) }, l, " ", /* @__PURE__ */ React.createElement("b", null, counts[k])))), /* @__PURE__ */ React.createElement("div", { className: "chips sortbar", role: "group", "aria-label": "ترتيب القائمة" }, /* @__PURE__ */ React.createElement("span", { className: "sub", style: { display: "inline-flex", alignItems: "center", gap: 4, flex: "none" } }, /* @__PURE__ */ React.createElement(Icon, { n: "ArrowUpDown", size: 15 }), "الترتيب"), [["rank", "حسب الرتبة"], ["act_desc", "الأكثر نشاطاً"], ["act_asc", "الأقل نشاطاً"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${sortBy === k ? "on" : ""}`, onClick: () => setSortBy(k) }, l))), shown.length === 0 ? db.members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Users", title: "لا يوجد أعضاء بعد", text: can.members(me) ? "افتح «المزيد» ثم «تسجيل عضو جديد» لإضافة أول عضو." : "ينتظر شيخ القبول تسجيل الأعضاء." }) : /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج مطابقة", text: "غيّر كلمة البحث أو التصفية." }) : shown.map((r) => {
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Alerts, { go }), db.demo ? /* @__PURE__ */ React.createElement("div", { className: "note gold" }, /* @__PURE__ */ React.createElement(Icon, { n: "Info", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, askClear ? /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement(Btn, { kind: "danger", className: "btn-sm", icon: "Trash2", onClick: clearDemo }, "تأكيد المسح"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", onClick: () => setAskClear(false) }, "إلغاء")) : /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Trash2", onClick: () => setAskClear(true) }, "مسح البيانات التجريبية")) : null)) : null, counts.bad && can.members(me) ? /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, counts.bad, " ", counts.bad === 1 ? "عضو" : "أعضاء", " بمعرّف WePlay تالف (نص طويل أو رموز غير مسموحة). افتح بطاقة العضو ثم «تعديل البيانات» لتصحيح المعرّف، أو احذف التسجيل إن كان خطأ إدخال.", /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("bad") }, "عرض التالفين")))) : null, counts.fake ? /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "UserX", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, counts.fake, " حساب وهمي معلّم في قائمة الأعضاء. يظهر هذا التنبيه لجميع المشرفين."), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("fake") }, "عرض الحسابات")) : null, /* @__PURE__ */ React.createElement("div", { className: "strip", "aria-label": "ملخص القبيلة" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, /* @__PURE__ */ React.createElement(CountUp, { value: counts.all, ms: 800, fmt: String })), /* @__PURE__ */ React.createElement("small", null, "عضو")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: counts.warn ? "t-danger" : "" }, counts.warn), /* @__PURE__ */ React.createElement("small", null, "تحت ", THRESHOLD)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(stealToday)), /* @__PURE__ */ React.createElement("small", null, "سرقات الأسبوع")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, chestsWeek), /* @__PURE__ */ React.createElement("small", null, "صناديق الأسبوع"))), recorded.length ? /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginTop: -6 } }, "متوسط النشاط هذا الأسبوع: ", /* @__PURE__ */ React.createElement("b", { className: "mono t-gold" }, nf(avg))) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "member-search", value: q, onChange: setQ }), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "تصفية الأعضاء" }, [["all", "الكل"], ["staff", "الإدارة"], ["active", "نشط"], ["warn", "تحذير"], ["fake", "وهمي"], ...counts.bad ? [["bad", "معرّف تالف"]] : []].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${ff === k ? "on" : ""}`, onClick: () => setF(k) }, l, " ", /* @__PURE__ */ React.createElement("b", null, counts[k])))), /* @__PURE__ */ React.createElement("div", { className: "chips sortbar", role: "group", "aria-label": "ترتيب القائمة" }, /* @__PURE__ */ React.createElement("span", { className: "sub", style: { display: "inline-flex", alignItems: "center", gap: 4, flex: "none" } }, /* @__PURE__ */ React.createElement(Icon, { n: "ArrowUpDown", size: 15 }), "الترتيب"), [["rank", "حسب الرتبة"], ["act_desc", "الأكثر نشاطاً"], ["act_asc", "الأقل نشاطاً"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${sortBy === k ? "on" : ""}`, onClick: () => setSortBy(k) }, l))), shown.length === 0 ? db.members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Users", title: "لا يوجد أعضاء بعد", text: can.members(me) ? "افتح «المزيد» ثم «تسجيل عضو جديد» لإضافة أول عضو." : "ينتظر شيخ القبول تسجيل الأعضاء." }) : /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج مطابقة", text: "غيّر كلمة البحث أو التصفية." }) : shown.map((r) => {
     const isLow = low(r);
     return /* @__PURE__ */ React.createElement("button", { type: "button", key: r.m.id, className: `mcard ${isLow ? "low" : ""}`, onClick: () => openMember(r.m.id) }, /* @__PURE__ */ React.createElement("div", { className: "row", style: { width: "100%" } }, /* @__PURE__ */ React.createElement("div", { className: "avatar" }, initial(r.m.name)), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { className: "mc-name" }, r.m.name), /* @__PURE__ */ React.createElement("div", { className: "mc-sub" }, /* @__PURE__ */ React.createElement("span", { className: r.m.leader ? "t-gold" : void 0 }, r.m.leader ? /* @__PURE__ */ React.createElement(Icon, { n: "Crown", size: 13 }) : null, r.m.leader ? " " : "", r.m.rank), /* @__PURE__ */ React.createElement("span", { className: "dot" }), /* @__PURE__ */ React.createElement(IdText, { id: r.m.weid }))), /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })), /* @__PURE__ */ React.createElement("div", { className: "member-badges" }, r.pts === null ? /* @__PURE__ */ React.createElement(Badge, { tone: "mute" }, "لم يُسجَّل نشاط") : isLow ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : r.m.fake ? null : /* @__PURE__ */ React.createElement(Badge, { tone: "ok", icon: "Check" }, "نشط"), r.m.fake ? /* @__PURE__ */ React.createElement(Badge, { tone: "fake", icon: "UserX" }, "حساب وهمي") : null, r.warns >= 3 ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "ShieldAlert" }, "إنذارات متكررة") : null), /* @__PURE__ */ React.createElement("div", { className: "mc-stats" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "النشاط الأسبوعي"), /* @__PURE__ */ React.createElement("strong", { className: isLow ? "t-danger" : "" }, r.pts === null ? "—" : nf(r.pts))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "السرقات (الكلي)"), /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(r.steal))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "الإنذارات"), /* @__PURE__ */ React.createElement("strong", { className: r.warns ? "t-danger" : "" }, r.warns))));
   }));
@@ -1493,7 +1144,142 @@ function Accounts() {
 }
 function Audit() {
   const { db } = useApp();
-  return db.audit.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "ScrollText", title: "لا توجد عمليات مسجّلة", text: "تظهر هنا عمليات الدخول والتعديل والحذف والإنذارات." }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, db.audit.map((a) => /* @__PURE__ */ React.createElement("div", { key: a.id, className: "list-row", style: { alignItems: "flex-start" } }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico", style: { width: 36, height: 36 } }, /* @__PURE__ */ React.createElement(Icon, { n: (R(a.role) || ROLES.mod).icon, size: 17 })), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14 } }, a.text), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, a.by, " · ", fmtTs(a.ts))))));
+  const [q, setQ] = useState("");
+  const [who, setWho] = useState("all");
+  const [lim, setLim] = useState(60);
+  const names = useMemo(() => [...new Set(db.audit.map((a) => a.by))], [db.audit]);
+  const s = norm(q).toLowerCase();
+  const list = db.audit.filter((a) => (who === "all" || a.by === who) && (!s || a.text.toLowerCase().includes(s) || String(a.by).toLowerCase().includes(s)));
+  if (db.audit.length === 0) return /* @__PURE__ */ React.createElement(Empty, { icon: "ScrollText", title: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0639\u0645\u0644\u064A\u0627\u062A \u0645\u0633\u062C\u0651\u0644\u0629", text: "\u062A\u0638\u0647\u0631 \u0647\u0646\u0627 \u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644 \u0648\u0627\u0644\u062A\u0639\u062F\u064A\u0644 \u0648\u0627\u0644\u062D\u0630\u0641 \u0648\u0627\u0644\u0625\u0646\u0630\u0627\u0631\u0627\u062A." });
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(SearchBox, { id: "audit-search", value: q, onChange: (v) => {
+    setQ(v);
+    setLim(60);
+  } }), /* @__PURE__ */ React.createElement("div", { className: "chips", style: { display: "flex", gap: 8, overflowX: "auto", paddingBlock: 2 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: `chip ${who === "all" ? "on" : ""}`, onClick: () => setWho("all") }, "\u0627\u0644\u0643\u0644"), names.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n, className: `chip ${who === n ? "on" : ""}`, onClick: () => setWho(n) }, n))), /* @__PURE__ */ React.createElement("div", { className: "sub" }, list.length, " \u0645\u0646 ", db.audit.length, " \u0639\u0645\u0644\u064A\u0629"), list.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "\u0644\u0627 \u0646\u062A\u0627\u0626\u062C" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, list.slice(0, lim).map((a) => /* @__PURE__ */ React.createElement("div", { key: a.id, className: "list-row", style: { alignItems: "flex-start" } }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico", style: { width: 36, height: 36 } }, /* @__PURE__ */ React.createElement(Icon, { n: R(a.role).icon, size: 17 })), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14 } }, a.text), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, a.by, " \xB7 ", fmtTs(a.ts)))))), list.length > lim ? /* @__PURE__ */ React.createElement(Btn, { className: "btn-block", onClick: () => setLim(lim + 60) }, "\u0639\u0631\u0636 \u0627\u0644\u0645\u0632\u064A\u062F") : null);
+}
+const BACKUP_ARR = ["members", "warnings", "events", "kicks", "chests", "audit"];
+const BACKUP_OBJ = ["activity", "donations", "stealing", "attendance"];
+function Backup() {
+  const { db, mutate, notify } = useApp();
+  const [pending, setPending] = useState(null);
+  const [err, setErr] = useState("");
+  const fileRef = useRef(null);
+  const exportNow = () => {
+    const out = { app: "soa-tribe", version: 1, exportedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    DATA_KEYS.forEach((k) => {
+      out[k] = db[k];
+    });
+    const blob = new Blob([JSON.stringify(out)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `soa-backup-${todayKey()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2e3);
+    notify("\u062A\u0645 \u062A\u0646\u0632\u064A\u0644 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629");
+  };
+  const onFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    setErr("");
+    setPending(null);
+    if (!f) return;
+    if (f.size > 5e6) {
+      setErr("\u0627\u0644\u0645\u0644\u0641 \u0643\u0628\u064A\u0631 \u062C\u062F\u0627\u064B.");
+      return;
+    }
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(String(r.result));
+        if (!d || d.app !== "soa-tribe") throw new Error("x");
+        for (const k of BACKUP_ARR) if (d[k] !== void 0 && !Array.isArray(d[k])) throw new Error(k);
+        for (const k of BACKUP_OBJ) if (d[k] !== void 0 && (typeof d[k] !== "object" || d[k] === null || Array.isArray(d[k]))) throw new Error(k);
+        if (!Array.isArray(d.members) || !d.members.every((m) => m && m.id && typeof m.name === "string")) throw new Error("members");
+        setPending({ d, name: f.name, members: d.members.length, at: d.exportedAt });
+      } catch (x) {
+        setErr("\u0627\u0644\u0645\u0644\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D. \u0627\u0633\u062A\u062E\u062F\u0645 \u0646\u0633\u062E\u0629 \u062A\u0645 \u062A\u0646\u0632\u064A\u0644\u0647\u0627 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062A\u0637\u0628\u064A\u0642.");
+      }
+    };
+    r.onerror = () => setErr("\u062A\u0639\u0630\u0651\u0631\u062A \u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0645\u0644\u0641.");
+    r.readAsText(f);
+  };
+  const doImport = () => {
+    const d = pending.d;
+    mutate((n) => {
+      DATA_KEYS.forEach((k) => {
+        if (d[k] !== void 0) n[k] = d[k];
+      });
+    }, `\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 (${pending.members} \u0639\u0636\u0648)`);
+    setPending(null);
+    notify("\u062A\u0645 \u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629");
+  };
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "note gold" }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldCheck", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "\u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u062A\u062D\u0641\u0638 \u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0648\u0627\u0644\u0646\u0634\u0627\u0637 \u0648\u0627\u0644\u0633\u0631\u0642\u0627\u062A \u0648\u0627\u0644\u0635\u0646\u0627\u062F\u064A\u0642 \u0648\u0627\u0644\u0625\u0646\u0630\u0627\u0631\u0627\u062A \u0648\u0627\u0644\u0641\u0639\u0627\u0644\u064A\u0627\u062A \u0648\u0627\u0644\u062D\u0636\u0648\u0631 \u0648\u0627\u0644\u0637\u0631\u062F \u0648\u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A. \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0643\u0644\u0645\u0627\u062A \u0627\u0644\u0645\u0631\u0648\u0631 \u0644\u0627 \u062A\u062F\u062E\u0644 \u0641\u064A\u0647\u0627.")), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "h-sec" }, "\u062A\u0646\u0632\u064A\u0644 \u0646\u0633\u062E\u0629"), /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginBottom: 12 } }, db.members.length, " \u0639\u0636\u0648 \xB7 ", db.audit.length, " \u0639\u0645\u0644\u064A\u0629 \u0645\u0633\u062C\u0651\u0644\u0629. \u0646\u0646\u0635\u062D \u0628\u0646\u0633\u062E\u0629 \u0643\u0644 \u0623\u0633\u0628\u0648\u0639."), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Download", className: "btn-block", onClick: exportNow }, "\u062A\u0646\u0632\u064A\u0644 \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629")), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "h-sec" }, "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0646\u0633\u062E\u0629"), /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginBottom: 12 } }, "\u064A\u0633\u062A\u0628\u062F\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0628\u0645\u062D\u062A\u0648\u0649 \u0627\u0644\u0645\u0644\u0641."), /* @__PURE__ */ React.createElement("input", { ref: fileRef, type: "file", accept: "application/json,.json", onChange: onFile, style: { display: "none" }, id: "bk-file" }), /* @__PURE__ */ React.createElement(Btn, { icon: "Upload", className: "btn-block", onClick: () => fileRef.current && fileRef.current.click() }, "\u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u0644\u0641 \u0646\u0633\u062E\u0629"), err ? /* @__PURE__ */ React.createElement("div", { className: "status-line bad", style: { marginTop: 10 } }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 16 }), err) : null), pending ? /* @__PURE__ */ React.createElement(Sheet, { title: "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639", onClose: () => setPending(null) }, /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "\u0633\u062A\u064F\u0633\u062A\u0628\u062F\u0644 \u0643\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629. \u0647\u0630\u0627 \u0644\u0627 \u064A\u0645\u0643\u0646 \u0627\u0644\u062A\u0631\u0627\u062C\u0639 \u0639\u0646\u0647 \u0625\u0644\u0627 \u0628\u0646\u0633\u062E\u0629 \u0623\u062E\u0631\u0649. \u0646\u0632\u0651\u0644 \u0646\u0633\u062E\u0629 \u0645\u0646 \u0627\u0644\u062D\u0627\u0644\u064A \u0623\u0648\u0644\u0627\u064B \u0625\u0646 \u0644\u0632\u0645.")), /* @__PURE__ */ React.createElement("div", { className: "card", style: { paddingBlock: 4 } }, /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "\u0627\u0644\u0645\u0644\u0641"), /* @__PURE__ */ React.createElement("span", { className: "mono", style: { fontSize: 12 } }, pending.name)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "\u0627\u0644\u0623\u0639\u0636\u0627\u0621"), /* @__PURE__ */ React.createElement("span", null, pending.members)), pending.at ? /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0646\u0633\u062E\u0629"), /* @__PURE__ */ React.createElement("span", null, fmtTs(Date.parse(pending.at)))) : null), /* @__PURE__ */ React.createElement("div", { className: "btn-pair" }, /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Check", onClick: doImport }, "\u0627\u0633\u062A\u0631\u062C\u0627\u0639"), /* @__PURE__ */ React.createElement(Btn, { icon: "X", onClick: () => setPending(null) }, "\u0625\u0644\u063A\u0627\u0621"))) : null);
+}
+function buildReport(db, wk) {
+  const rows = db.members.filter((m) => !m.leader || true).map((m) => ({ m, p: db.activity[wk] ? db.activity[wk][m.id] : void 0 }));
+  const rec = rows.filter((r) => r.p !== void 0);
+  const low = rec.filter((r) => r.p < THRESHOLD).sort((a, b) => a.p - b.p);
+  const top = [...rec].sort((a, b) => b.p - a.p).slice(0, 3);
+  const avg = rec.length ? Math.round(rec.reduce((s, r) => s + r.p, 0) / rec.length) : 0;
+  const steal = sumMembers(db, db.stealing[STEAL_W + wk]);
+  const chests = db.chests.filter((c) => chestWeek(c) === wk).length;
+  const warns = db.warnings.filter((w) => warnWeek(w) === wk).length;
+  const nxt = db.events.filter((e) => e.date >= todayKey()).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""))).slice(0, 3);
+  const L = [];
+  L.push("\u{1F3F4} *\u0623\u0628\u0646\u0627\u0621 \u0627\u0644\u0641\u0648\u0636\u0649 SOA*");
+  L.push(`\u{1F4C5} \u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u0623\u0633\u0628\u0648\u0639 \u0627\u0644\u0630\u064A \u0628\u062F\u0623 ${fmtFull(wk)}`);
+  L.push("");
+  L.push(`\u{1F465} \u0627\u0644\u0623\u0639\u0636\u0627\u0621: ${db.members.length}`);
+  L.push(`\u26A1 \u0645\u0633\u062C\u0651\u0644 \u0646\u0634\u0627\u0637\u0647\u0645: ${rec.length} \xB7 \u0627\u0644\u0645\u062A\u0648\u0633\u0637 ${nf(avg)}`);
+  L.push(`\u{1F4E6} \u0627\u0644\u0635\u0646\u0627\u062F\u064A\u0642: ${chests}`);
+  L.push(`\u{1F5E1}\uFE0F \u0627\u0644\u0633\u0631\u0642\u0627\u062A: ${nf(steal)}`);
+  L.push(`\u26A0\uFE0F \u0625\u0646\u0630\u0627\u0631\u0627\u062A \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639: ${warns}`);
+  if (top.length) {
+    L.push("");
+    L.push("\u{1F3C6} \u0627\u0644\u0623\u0639\u0644\u0649 \u0646\u0634\u0627\u0637\u0627\u064B:");
+    top.forEach((r, i) => L.push(`${i + 1}. ${r.m.name} \u2014 ${nf(r.p)}`));
+  }
+  if (low.length) {
+    L.push("");
+    L.push(`\u{1F534} \u062A\u062D\u062A ${THRESHOLD} (${low.length}):`);
+    low.forEach((r) => L.push(`\u2022 ${r.m.name} \u2014 ${nf(r.p)}`));
+  } else if (rec.length) {
+    L.push("");
+    L.push(`\u2705 \u0644\u0627 \u0623\u062D\u062F \u062A\u062D\u062A ${THRESHOLD}`);
+  }
+  if (nxt.length) {
+    L.push("");
+    L.push("\u{1F4CC} \u0641\u0639\u0627\u0644\u064A\u0627\u062A \u0642\u0627\u062F\u0645\u0629:");
+    nxt.forEach((e) => L.push(`\u2022 ${e.title || e.name || "\u0641\u0639\u0627\u0644\u064A\u0629"} \u2014 ${fmtShort(e.date)}${e.time ? " " + e.time : ""}`));
+  }
+  return { text: L.join("\n"), low: low.length, rec: rec.length };
+}
+function Report() {
+  const { db, notify } = useApp();
+  const [wkSel, setWkSel] = useState(null);
+  const cw = currentWeekKey();
+  const wk = wkSel || cw;
+  const setWk = (k) => setWkSel(k >= cw ? null : k);
+  const rep = buildReport(db, wk);
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(WeekNav, { wk, setWk }), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("pre", { style: { whiteSpace: "pre-wrap", margin: 0, fontFamily: "inherit", fontSize: 14, lineHeight: 1.9 }, id: "report-text" }, rep.text)), /* @__PURE__ */ React.createElement("div", { className: "btn-pair" }, /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Copy", onClick: () => copyText(rep.text, notify) }, "\u0646\u0633\u062E"), /* @__PURE__ */ React.createElement(Btn, { icon: "Share2", onClick: () => window.open("https://wa.me/?text=" + encodeURIComponent(rep.text), "_blank", "noopener") }, "\u0648\u0627\u062A\u0633\u0627\u0628")));
+}
+function Alerts({ go }) {
+  const { db } = useApp();
+  const wk = currentWeekKey();
+  const act = db.activity[wk] || {};
+  const rec = db.members.filter((m) => act[m.id] !== void 0);
+  const low = rec.filter((m) => act[m.id] < THRESHOLD).length;
+  const missing = rec.length ? db.members.length - rec.length : 0;
+  const bad = db.members.filter((m) => !validId(m.weid)).length;
+  const soon = db.events.filter((e) => e.date === todayKey() || e.date === addDays(todayKey(), 1));
+  const items = [];
+  if (low) items.push({ icon: "AlertTriangle", tone: "bad", text: `${low} \u0639\u0636\u0648 \u062A\u062D\u062A ${THRESHOLD} \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639`, to: "activity" });
+  if (missing > 0) items.push({ icon: "Activity", tone: "", text: `${missing} \u0639\u0636\u0648 \u0628\u062F\u0648\u0646 \u0646\u0634\u0627\u0637 \u0645\u0633\u062C\u0651\u0644 \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639`, to: "activity" });
+  if (bad) items.push({ icon: "Ban", tone: "bad", text: `${bad} \u0645\u0639\u0631\u0651\u0641 \u062A\u0627\u0644\u0641 \u064A\u062D\u062A\u0627\u062C \u062A\u0635\u062D\u064A\u062D\u0627\u064B` });
+  soon.forEach((e) => items.push({ icon: "CalendarDays", tone: "", text: `${e.title || e.name || "\u0641\u0639\u0627\u0644\u064A\u0629"} ${e.date === todayKey() ? "\u0627\u0644\u064A\u0648\u0645" : "\u063A\u062F\u0627\u064B"}${e.time ? " " + e.time : ""}` }));
+  if (!items.length) return null;
+  return /* @__PURE__ */ React.createElement("div", { className: "card alerts", style: { paddingBlock: 6 } }, items.map((a, i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i, className: "alert-row", disabled: !a.to, onClick: () => a.to && go(a.to) }, /* @__PURE__ */ React.createElement(Icon, { n: a.icon, size: 18, className: a.tone === "bad" ? "t-bad" : "t-gold" }), /* @__PURE__ */ React.createElement("span", null, a.text), a.to ? /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 16, className: "t-mute" }) : null)));
 }
 function More({ onSub, onLogout }) {
   const { db, me } = useApp();
@@ -1503,6 +1289,8 @@ function More({ onSub, onLogout }) {
     { k: "recruit", icon: "UserPlus", title: "تسجيل عضو جديد", desc: "مع فحص التكرار والحظر", show: can.members(me) },
     { k: "kicks", icon: "Ban", title: "قائمة الطرد", desc: "المعرّفات الممنوعة من الانضمام", show: true, n: db.kicks.length },
     { k: "accounts", icon: "KeyRound", title: "إدارة الحسابات", desc: "إنشاء الحسابات وتحديد الرموز", show: can.leader(me) },
+    { k: "report", icon: "Share2", title: "تقرير الأسبوع", desc: "ملخص جاهز للنسخ والمشاركة", show: true },
+    { k: "backup", icon: "Download", title: "نسخة احتياطية", desc: "تنزيل واسترجاع كل البيانات", show: can.leader(me) },
     { k: "audit", icon: "ScrollText", title: "سجل العمليات", desc: "من فعل ماذا ومتى", show: can.leader(me) }
   ].filter((i) => i.show);
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "card row" }, /* @__PURE__ */ React.createElement("div", { className: "avatar" }, /* @__PURE__ */ React.createElement(Icon, { n: R(me.role).icon, size: 22 })), /* @__PURE__ */ React.createElement("div", { className: "flex-fill" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold" }, me.name), /* @__PURE__ */ React.createElement("div", { className: "sub" }, R(me.role).label, " · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, me.weid)))), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, items.map((i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i.k, className: "menu-item", onClick: () => onSub(i.k) }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico" }, /* @__PURE__ */ React.createElement(Icon, { n: i.icon, size: 22 })), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 600 } }, i.title), /* @__PURE__ */ React.createElement("span", { className: "sub", style: { display: "block" } }, i.desc)), i.n ? /* @__PURE__ */ React.createElement(Badge, { tone: "gold" }, i.n) : null, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })))), /* @__PURE__ */ React.createElement(Btn, { icon: "LogOut", className: "btn-block", onClick: onLogout }, "تسجيل الخروج"));
@@ -1525,7 +1313,9 @@ const TITLES = {
   kicks: "قائمة الطرد",
   recruit: "تسجيل عضو جديد",
   accounts: "إدارة الحسابات",
-  audit: "سجل العمليات"
+  audit: "سجل العمليات",
+  report: "تقرير الأسبوع",
+  backup: "نسخة احتياطية"
 };
 const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "chests", "warnings", "events", "attendance", "kicks", "audit"];
 function Centered({ children }) {
@@ -1731,6 +1521,8 @@ function App() {
   else if (page === "kicks") body = /* @__PURE__ */ React.createElement(Kicks, null);
   else if (page === "recruit") body = can.members(me) ? /* @__PURE__ */ React.createElement(Recruit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "accounts") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Accounts, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
+  else if (page === "report") body = /* @__PURE__ */ React.createElement(Report, null);
+  else if (page === "backup") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Backup, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "audit") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Audit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   return /* @__PURE__ */ React.createElement(Ctx.Provider, { value: { db, me, mutate, notify } }, /* @__PURE__ */ React.createElement("header", { className: "header" }, /* @__PURE__ */ React.createElement("div", { className: "header-in gutter col" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn bordered", "aria-label": "رجوع للصفحة السابقة", onClick: goBack }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })), /* @__PURE__ */ React.createElement("div", { className: "header-heading", style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("h1", { className: "header-title gold-text" }, TITLES[page]), /* @__PURE__ */ React.createElement("div", { className: "header-meta" }, /* @__PURE__ */ React.createElement("p", { className: "header-sub" }, "أبناء الفوضى SOA"), /* @__PURE__ */ React.createElement("span", { className: `sync-state ${online ? "is-online" : "is-offline"} ${saveState === "saving" ? "is-saving" : ""} ${saveState === "error" ? "is-error" : ""}`, role: "status", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }), !online ? "بلا اتصال" : saveState === "saving" ? "كيْتحفظ..." : saveState === "error" ? "ما تحفظش" : "متصل · محفوظ"))), /* @__PURE__ */ React.createElement("div", { className: "role-chip" }, /* @__PURE__ */ React.createElement(Icon, { n: R(me.role).icon, size: 14 }), R(me.role).label))), /* @__PURE__ */ React.createElement("main", { className: "main gutter col", key: page }, body), /* @__PURE__ */ React.createElement("nav", { className: "nav", "aria-label": "التنقل الرئيسي" }, /* @__PURE__ */ React.createElement("div", { className: "nav-in col" }, NAV.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n.k, className: `nav-btn ${tab === n.k ? "on" : ""}`, "aria-current": tab === n.k ? "page" : void 0, onClick: () => goTab(n.k) }, /* @__PURE__ */ React.createElement(Icon, { n: n.icon, size: 19, sw: tab === n.k ? 2.1 : 1.7 }), /* @__PURE__ */ React.createElement("span", null, n.label))))), memberId ? /* @__PURE__ */ React.createElement(MemberSheet, { id: memberId, onClose: () => setMemberId(null) }) : null, toast ? /* @__PURE__ */ React.createElement("div", { className: "toast-wrap", key: toast.k }, /* @__PURE__ */ React.createElement("div", { className: `toast ${toast.kind === "warn" ? "warn" : ""}`, role: "status" }, /* @__PURE__ */ React.createElement(Icon, { n: toast.kind === "warn" ? "AlertTriangle" : "CheckCircle2", size: 18 }), toast.text)) : null);
 }

@@ -1,0 +1,56 @@
+// تشغيل: cd tests && npm i react@18.3.1 react-dom@18.3.1 lucide-react@0.263.1 playwright && node run.js
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+(async () => {
+  const b = await chromium.launch(); const errs = []; let fails = 0;
+  const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+  const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
+    p.on('pageerror', e => errs.push(m + ': ' + e.message));
+    await p.goto('file://' + path.resolve(__dirname, 'index.html') + '#' + m);
+    await p.waitForSelector('.splash', { timeout: 5000 }).catch(() => {});
+    ok(await p.locator('.splash canvas').count() === 0, 'splash has no tornado canvas');
+    await p.locator('.splash-skip').click({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('.splash', { state: 'detached', timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500); return p; };
+  const more = async (p, t) => { await p.click('.nav-btn:has-text("المزيد")'); await p.waitForTimeout(250); await p.click(`.menu-item:has-text("${t}")`); await p.waitForTimeout(350); };
+  const title = p => p.locator('.header-title').innerText();
+  let p = await mk('leader'); await p.waitForTimeout(600);
+  ok((await p.evaluate(() => window.__calls)).filter(c => c[0] === 'deleteUser').length === 1, 'legacy account auto-removed');
+  // alerts
+  await p.evaluate(() => { const wk = currentWeekKey(); window.__seedActivity(wk, { a1: 1200, a2: 400 }); }); await p.waitForTimeout(400);
+  const al = await p.locator('.alerts').innerText().catch(() => '');
+  ok(/تحت 900/.test(al) && /تالف/.test(al), 'home alerts: ' + al.replace(/\n/g, ' | '));
+  // report
+  await more(p, 'تقرير الأسبوع');
+  const rep = await p.locator('#report-text').innerText();
+  ok(/Aya — 400/.test(rep) && /المتوسط 800/.test(rep) && /تحت 900 \(1\)/.test(rep), 'weekly report content');
+  await p.screenshot({ path: 'shot-report.png' });
+  await p.evaluate(() => history.back()); await p.waitForTimeout(300);
+  // audit filter
+  await more(p, 'سجل العمليات');
+  ok(await p.locator('.divide .list-row').count() >= 2, 'audit lists');
+  await p.fill('#audit-search', 'Zed'); await p.waitForTimeout(200);
+  ok(await p.locator('.divide .list-row').count() === 1, 'audit search filters');
+  await p.fill('#audit-search', ''); await p.click('.chip:has-text("مسؤول كامل")'); await p.waitForTimeout(200);
+  ok(await p.locator('.divide .list-row').count() === 1, 'audit filter by admin');
+  await p.screenshot({ path: 'shot-audit.png' });
+  await p.evaluate(() => history.back()); await p.waitForTimeout(300);
+  // backup export/import
+  await more(p, 'نسخة احتياطية');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("تنزيل نسخة احتياطية")')]);
+  const fp = path.resolve(__dirname, 'bk.json'); await dl.saveAs(fp);
+  const bk = JSON.parse(fs.readFileSync(fp, 'utf8'));
+  ok(bk.app === 'soa-tribe' && bk.members.length === 4 && !('users' in bk), 'backup export content');
+  bk.members.push({ id: 'zz', name: 'Restored', weid: '99998888', rank: 'عضو', joined: '2026-11-01', fake: false });
+  fs.writeFileSync(fp, JSON.stringify(bk));
+  await p.setInputFiles('#bk-file', fp); await p.waitForTimeout(400);
+  ok(await p.locator('.sheet').count() === 1, 'import confirm sheet');
+  await p.screenshot({ path: 'shot-backup.png' });
+  await p.click('.sheet button:has-text("استرجاع")'); await p.waitForTimeout(500);
+  ok((await p.evaluate(() => window.__data().members.length)) === 5, 'import applied');
+  fs.writeFileSync(fp, '{"x":1}'); await p.setInputFiles('#bk-file', fp); await p.waitForTimeout(300);
+  ok(/غير صالح/.test(await p.locator('.status-line.bad').innerText()), 'invalid backup rejected');
+  fs.unlinkSync(fp);
+  // limited admin: no backup/audit/accounts
+  p = await mk('steal'); await p.click('.nav-btn:has-text("المزيد")'); await p.waitForTimeout(300);
+  const items = await p.locator('.menu-item').allInnerTexts();
+  ok(!items.some(t => /نسخة احتياطية|سجل العمليات|إدارة الحسابات/.test(t)) && items.some(t => /تقرير الأسبوع/.test(t)), 'limited admin menu');
+  console.log('ERRORS', errs); await b.close(); process.exit(fails ? 1 : 0);
+})();

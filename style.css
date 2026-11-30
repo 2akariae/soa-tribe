@@ -973,3 +973,12 @@ body{
 .divide>*:nth-child(2),.grid>.mcard:nth-child(2){animation-delay:.03s}.divide>*:nth-child(3),.grid>.mcard:nth-child(3){animation-delay:.06s}.divide>*:nth-child(4),.grid>.mcard:nth-child(4){animation-delay:.09s}.divide>*:nth-child(n+5),.grid>.mcard:nth-child(n+5){animation-delay:.12s}
 .sheet{animation:sheet-up .3s var(--ease) both}
 @media(prefers-reduced-motion:reduce){.main>*,.divide>*,.grid>.mcard,.sheet,.sync-state i{animation:none!important}.btn,.card,.mcard,.input{transition:none!important}}
+
+/* v3: تنبيهات، سجل */
+.t-bad{color:#e07a7a}
+.alerts{display:flex;flex-direction:column}
+.alert-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 6px;background:none;border:0;color:var(--text);font:inherit;font-size:14px;text-align:start;border-radius:12px;transition:background .2s}
+.alert-row+.alert-row{border-top:1px solid rgba(255,255,255,.05)}
+.alert-row span{flex:1;min-width:0}
+.alert-row:not(:disabled):hover{background:rgba(var(--accent-rgb),.06)}
+.alert-row:disabled{cursor:default}
