@@ -27,7 +27,7 @@ const week = "w:" + currentWeekKey();
 const rows = context.db.stealing;
 rows[week] = {a:2, b:8};
 rows["w:2024-01-01"] = {a:4};
-const controls = () => render().children[0].children;
+const controls = () => render().children;
 const input = controls()[1][0].children[0];
 input.props.onChange({target:{value:"7"}});
 assert.equal(controls()[2].props.disabled, false);

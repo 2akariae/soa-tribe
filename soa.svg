@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>SOA</title>
+  <linearGradient id="brass" x2="0.28" y2="1">
+    <stop stop-color="#fff3c9"/>
+    <stop offset="1" stop-color="#cb9947"/>
+  </linearGradient>
+  <path fill="#101117" stroke="url(#brass)" stroke-width="3" stroke-linejoin="round" d="M32 2C14 6 8 19 6 37L2 52l17-4 13 14 13-14 17 4-4-15C56 19 50 6 32 2Z"/>
+  <path fill="url(#brass)" fill-rule="evenodd" d="M13 30Q17 15 32 11q15 4 19 19l-4 11-7 2-1 7-5 4v-8h-4v8l-5-4-1-7-7-2Zm5-5q0 17 12 6Zm28 0-12 6q12 11 12-6ZM32 35l-4 7h8Z"/>
+</svg>

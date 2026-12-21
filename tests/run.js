@@ -52,5 +52,30 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   p = await mk('steal'); await p.click('.nav-btn:has-text("المزيد")'); await p.waitForTimeout(300);
   const items = await p.locator('.menu-item').allInnerTexts();
   ok(!items.some(t => /نسخة احتياطية|سجل العمليات|إدارة الحسابات/.test(t)) && items.some(t => /تقرير الأسبوع/.test(t)), 'limited admin menu');
-  console.log('ERRORS', errs); await b.close(); process.exit(fails ? 1 : 0);
+  p = await mk('full');
+  await p.fill('#member-search', 'Ah med');
+  ok(await p.locator('.mcard').count() === 1, 'name search ignores spaces');
+  await p.click('.search button');
+  ok(await p.locator('.mcard').count() === 4, 'clear search restores all members');
+  await p.click('.mcard:has-text("Ahmed")');
+  await p.click('.sheet button:has-text("تعديل السرقات")');
+  await p.fill('.sheet input', '7');
+  await p.click('.sheet button:has-text("حفظ السرقات")');
+  ok(await p.evaluate(() => Object.values(window.__data().stealing).some(row => row.a1 === 7)), 'member count saved');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.sheet', { state: 'detached' });
+  ok(await p.evaluate(() => document.body.style.overflow !== 'hidden'), 'scroll unlocked after dialog closes');
+  await p.click('.nav-btn:has-text("السرقات")');
+  await p.click('.list-row:has-text("Ahmed") .step.plus');
+  ok(await p.inputValue('#st-a1') === '8', 'step increments once per click');
+  await p.click('.savebar .btn-gold');
+  ok(await p.evaluate(() => Object.values(window.__data().stealing).some(row => row.a1 === 8)), 'weekly save');
+  for (const width of [320, 390, 1280]) {
+    await p.setViewportSize({width, height:800});
+    for (const tab of [0,1,2,3,4]) {
+      await p.locator('.nav-btn').nth(tab).click();
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow ' + width + ' tab ' + tab);
+    }
+  }
+  console.log('ERRORS', errs); await b.close(); process.exit(fails || errs.length ? 1 : 0);
 })();
