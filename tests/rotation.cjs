@@ -15,6 +15,32 @@ assert.ok(cutoff);
 assert.equal(currentWeekKey(cutoff-1000), wk);
 assert.equal(currentWeekKey(cutoff), next);
 const ids = ["a","b","c","d","e"];
+const { arrangeTurns, resetRotation, appendTurn } = vm.runInNewContext(
+  code + "\n;({arrangeTurns,resetRotation,appendTurn})", {...env});
+const pool = [...ids,"f","g"];
+for (let i=0;i<30;i++) {
+  const order = arrangeTurns(pool,[{id:"a",place:3},{id:"b",place:6}]);
+  assert.equal(order[2],"a");
+  assert.equal(order[5],"b");
+  assert.deepEqual([...order].sort(),pool);
+}
+for (const pins of [[{id:"a",place:6}], [{id:"z",place:1}],
+  [{id:"a",place:1},{id:"a",place:2}], [{id:"a",place:2},{id:"b",place:2}]])
+  assert.equal(arrangeTurns(ids,pins),null);
+const test = { members:pool.map(id=>({id,name:id,weid:id})), activity:{[wk]:{a:1500,b:1550}} };
+const original = test.rotation = startRotation(test,["a","b"],wk,"one");
+test.rotation = appendTurn(test,"one","c",next);
+assert.deepEqual([...test.rotation.queue],["a","b","c"]);
+assert.equal(resetRotation(test,original,"two"),null);
+assert.equal(appendTurn(test,"one","c",next),null);
+assert.equal(appendTurn(test,"old","d",next),null);
+test.rotation = advanceRotation(test,next);
+assert.deepEqual([...test.rotation.queue],["b","c"]);
+assert.equal(appendTurn(test,"one","a",next),null);
+test.rotation = resetRotation(test,test.rotation,"two");
+assert.equal(test.rotation.history[0].member.id,"a");
+assert.equal(test.rotation.queue.length,0);
+assert.ok(startRotation(test,["a","c"],next,"three"));
 for (let i=0;i<20;i++) assert.deepEqual(shuffleTurns(ids).sort(), ids);
 const db = { members: ids.map(id => ({id, name:id, weid:id})), activity:{} };
 assert.equal(startRotation(db, ["a","a"], wk, "id"), null);

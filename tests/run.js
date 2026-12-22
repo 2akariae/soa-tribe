@@ -103,10 +103,23 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await p.locator('.turn-start').isDisabled(), 'need two participants');
   await p.fill('#turn-search', 'Aya');
   await p.click('.turn-row');
+  await p.selectOption('#turn-member','a2');
+  await p.selectOption('#turn-place','2');
+  await p.click('.turn-apply');
   await p.click('.turn-start');
   await p.waitForSelector('.turn-index');
   ok(await p.evaluate(() => window.__data().rotation.order.slice().sort().join() === 'a1,a2'), 'only selected members have turns');
-  ok(await p.locator('.turn-start').count() === 0, 'running schedule cannot be redrawn');
+  ok(await p.locator('.turn-start').count() === 0, 'running schedule requires reset before redraw');
+  ok(await p.evaluate(() => window.__data().rotation.queue[1] === 'a2'), 'reserved second place');
+  await p.selectOption('#turn-member','a0');
+  await p.click('.turn-apply');
+  await p.waitForFunction(() => window.__data().rotation.queue.length === 3);
+  ok(await p.evaluate(() => window.__data().rotation.queue.join() === 'a1,a2,a0'), 'new participant appended last');
+  await p.click('.turn-reset');
+  ok(await p.locator('.turn-index').count() === 3, 'first reset click preserves order');
+  await p.click('.turn-reset');
+  await p.waitForSelector('.turn-start');
+  ok(await p.locator('.turn-start').isDisabled(), 'reset clears selection');
   await p.click('.turn-tabs button:first-child');
   ok(await p.locator('.daynav').count() === 1, 'existing chest records still accessible');
   for (const width of [320, 390, 1280]) {

@@ -850,6 +850,16 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
 }
 
 /* Weekly turn schedule */
+.turn-admin{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.turn-edit,.turn-slot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.turn-edit select.input{flex:1 1 148px;min-width:0;max-width:100%;padding-inline:12px 34px;font-size:16px}
+.turn-edit #turn-place{flex:0 0 90px}
+.turn-edit .btn{flex:1 0 auto}
+.turn-slot{border-top:1px solid var(--line);padding-top:8px}
+.turn-slot bdi{flex:1;min-width:0;overflow-wrap:anywhere}
+.turn-slot b{display:grid;place-items:center;border-radius:10px;background:#e8bd6f18;min-width:34px;height:34px}
+.turn-admin [role=alert]{color:#ffb199}
+@media(max-width:480px){.turn-edit #turn-member{flex-basis:100%}}
 .turn-tabs button,.turn-controls,.turn-row,.turn-check,.turn-hub,.turn-count,.turn-intro{display:flex;align-items:center}
 .turn-tabs button{justify-content:center;gap:8px}
 .turn-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}

@@ -1034,12 +1034,33 @@ function shuffleTurns(ids) {
   }
   return order;
 }
-function startRotation(db, order, week, id) {
+function arrangeTurns(ids, pins) {
+  const fixed = new Set(pins.map(p => p.id));
+  const places = new Map(pins.map(p => [p.place, p.id]));
+  if (fixed.size !== pins.length || places.size !== pins.length ||
+      pins.some(p => !ids.includes(p.id) || !Number.isInteger(p.place) || p.place < 1 || p.place > ids.length)) return null;
+  const random = shuffleTurns(ids.filter(id => !fixed.has(id)));
+  return ids.map((_, i) => places.get(i + 1) ?? random.pop());
+}
+function resetRotation(db, previous, id) {
+  const r = db.rotation;
+  if (!r?.queue?.length || r.id !== previous.id || r.week !== previous.week ||
+      JSON.stringify(r.queue) !== JSON.stringify(previous.queue)) return null;
+  return { id, queue: [], history: r.history || [] };
+}
+function appendTurn(db, cycle, id, week) {
+  const r = db.rotation;
+  if (!r?.queue?.length || r.id !== cycle || r.order.includes(id) || r.queue.includes(id) ||
+      !db.members.some(m => m.id === id)) return null;
+  return { ...r, queue: [...r.queue, id], order: [...r.order, id],
+    additions: [...(r.additions || []), { id, week }] };
+}
+function startRotation(db, order, week, id, pins = []) {
   const old = db.rotation || {};
   const known = new Set(db.members.map(m => m.id));
   if (old.queue?.length || order.length < 2 || new Set(order).size !== order.length ||
       order.some(mid => !known.has(mid))) return null;
-  return { id, start: week, week, order, queue: order, history: old.history || [] };
+  return { id, start: week, week, order, pins, queue: order, history: old.history || [] };
 }
 function turnPoints(db, week, id) {
   const value = db.activity?.[week]?.[id];
@@ -1050,12 +1071,20 @@ function advanceRotation(db, current) {
   const prior = db.rotation;
   if (!prior?.queue?.length) return null;
   const members = new Map(db.members.map(m => [m.id, m]));
-  const queue = prior.queue.filter(id => members.has(id));
+  const joined = new Map((prior.additions || []).map(a => [a.id, a.week]));
+  let queue = prior.queue.filter(id => members.has(id));
   const history = [...prior.history];
   let week = prior.week;
   while (queue.length && week < current) {
     const points = id => turnPoints(db, week, id);
-    if (queue.some(id => points(id) === null)) break;
+    const later = queue.filter(id => joined.get(id) > week);
+    if (queue.some(id => !later.includes(id) && points(id) === null)) break;
+    queue = queue.filter(id => !later.includes(id));
+    if (!queue.length) {
+      queue = later;
+      week = addDays(week, 7);
+      continue;
+    }
     // Walk backwards so a run of missed targets moves down by one place each.
     const moved = [];
     for (let i = queue.length - 2; i >= 0; i--) {
@@ -1067,6 +1096,7 @@ function advanceRotation(db, current) {
     const first = points(queue[0]) >= ROTATION_TARGET ? members.get(queue.shift()) : null;
     history.unshift({ week, cycle: prior.id, moved, member: first ?
       { id: first.id, name: first.name, weid: first.weid, points: points(first.id) } : null });
+    queue.push(...later);
     week = addDays(week, 7);
   }
   if (week === prior.week && queue.length === prior.queue.length) return null;
@@ -1112,6 +1142,9 @@ function TurnWheel({ members, spin }) {
 function RotationPanel() {
   const { db, me, notify } = useApp();
   const [picked, setPicked] = useState([]);
+  const [pins, setPins] = useState([]);
+  const [candidate, setCandidate] = useState("");
+  const [place, setPlace] = useState("");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [spin, setSpin] = useState(false);
@@ -1126,30 +1159,59 @@ function RotationPanel() {
   const selected = picked.filter(id => byId.has(id));
   const visible = (active ? remaining : db.members).filter(m => matchQ(m, query));
   const allVisible = visible.length > 0 && visible.every(m => selected.includes(m.id));
-  const missing = remaining.filter(m => turnPoints(db, r.week, m.id) === null);
+  const later = new Set((r.additions || []).filter(a => a.week > r.week).map(a => a.id));
+  const missing = remaining.filter(m => !later.has(m.id) && turnPoints(db, r.week, m.id) === null);
+  const slots = active ? r.pins || [] : pins;
+  const available = db.members.filter(m => active ? !r.order.includes(m.id) :
+    selected.includes(m.id) && !pins.some(p => p.id === m.id));
+  const invalid = pins.some(p => p.place > selected.length || !selected.includes(p.id));
   const overdue = active && r.week < currentWeekKey();
   const history = r.history || [];
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (spin) panel.current.scrollIntoView({ block: "start" });
   }, [spin]);
-  useEffect(() => { setQuery(""); setPicked([]); }, [r.id, active]);
+  useEffect(() => { setQuery(""); setPicked([]); setPins([]); setCandidate(""); setPlace(""); }, [r.id, active]);
+  const choose = ids => {
+    setPicked(ids);
+    setPins(pins.filter(p => ids.includes(p.id)));
+    setPlace("");
+    if (!ids.includes(candidate)) setCandidate("");
+  };
+  const manage = async reset => {
+    const member = available.find(m => m.id === candidate);
+    if (!allowed || busy || !active || (!reset && !member)) return;
+    const id = uid();
+    setBusy(true);
+    try {
+      const ok = await window.FB.changeRotation(snapshot => rotationChange(snapshot, me,
+        reset ? resetRotation(snapshot, r, id) : appendTurn(snapshot, r.id, member.id, currentWeekKey()),
+        reset ? "إلغاء ترتيب الدورة والعودة إلى التسجيل" : "إضافة في آخر الصف · " + member.name + " · " + member.weid));
+      if (!ok) return notify("تغيّر الترتيب، راجع القائمة وحاول مجدداً", "warn");
+      setCandidate("");
+      setQuery("");
+      notify(reset ? "تم فتح التسجيل من جديد" : "تمت إضافة " + member.name + " في آخر الصف");
+    } catch (error) { notify(window.FB.errMsg(error), "warn"); }
+    finally { setBusy(false); }
+  };
   const toggleAll = () => {
     const ids = new Set(visible.map(m => m.id));
-    setPicked(allVisible ? selected.filter(id => !ids.has(id)) : [...new Set([...selected, ...ids])]);
+    choose(allVisible ? selected.filter(id => !ids.has(id)) : [...new Set([...selected, ...ids])]);
   };
   const start = async () => {
     if (!allowed || active || busy || spin || selected.length < 2) return;
-    const order = shuffleTurns(selected);
+    const order = arrangeTurns(selected, pins);
+    if (!order) return;
     const cycle = uid();
-    setPendingOrder(order);
+    const free = order.filter(id => !pins.some(p => p.id === id));
+    setPendingOrder(free);
     setBusy(true);
-    setSpin(true);
+    setSpin(free.length > 1);
     try {
       const ok = await window.FB.changeRotation(snapshot => {
         if (snapshot.rotation?.id !== r.id) return null;
-        return rotationChange(snapshot, me, startRotation(snapshot, order, currentWeekKey(), cycle),
-          "بدء دورة جديدة بترتيب عشوائي · " + order.length + " مشارك");
+        return rotationChange(snapshot, me, startRotation(snapshot, order, currentWeekKey(), cycle, pins),
+          "بدء دورة · " + order.length + " مشارك" + pins.map(p => " · " + p.place + " " + byId.get(p.id).name + " (" + byId.get(p.id).weid + ")").join(""));
       });
       if (!ok) {
         setSpin(false);
@@ -1167,25 +1229,25 @@ function RotationPanel() {
     const checked = selected.includes(m.id);
     const pts = turnPoints(db, r.week, m.id);
     const props = active ? {} : { type: "button", "aria-pressed": checked,
-      onClick: () => setPicked(checked ? selected.filter(id => id !== m.id) : [...selected, m.id]) };
+      onClick: () => choose(checked ? selected.filter(id => id !== m.id) : [...selected, m.id]) };
     return h(active ? "div" : "button", { ...props, key: m.id, className: "turn-row" },
       active ? h("b", { className: "turn-index" }, remaining.indexOf(m)+1) :
         h("span", { className: "turn-check" }, checked && h(Icon, { n:"Check", size:16 })),
       h("span", { className: "lr-main" }, h("bdi", { className: "lr-name" }, m.name),
         h("span", { className: "lr-sub mono" }, m.weid)),
       active && h("span", { className: pts === null ? "sub" : pts >= ROTATION_TARGET ? "t-ok" : "t-gold" },
-        pts === null ? "غير مسجّل" : nf(pts) + " / 1,500"));
+        later.has(m.id) ? "يبدأ لاحقاً" : pts === null ? "غير مسجّل" : nf(pts) + " / 1,500"));
   };
   const last = history[0];
   return h("div", { className: "turn-panel", ref: panel },
     h("section", { className: "turn-intro" },
       h("div", { className:"turn-copy" },
         h("h2", null, "ترتيب الأدوار"),
-        h("p", null, "مشاركة مجانية وترتيب عشوائي مرة واحدة لكل دورة. لكل عضو دور واحد."),
+        h("p", null, "لكل عضو دور واحد. تُحدَّد مقاعد الأولوية قبل البدء ويُرتَّب باقي المشاركين عشوائياً."),
         h("p", null, "كل سبت 21:00 بتوقيت المغرب، من لم يبلغ 1,500 نقطة يتراجع مرتبة إذا وُجد مؤهّل بعده. يأخذ أول مؤهّل دور الأسبوع.")),
       spin ? h(TurnWheel, { spin, members: pendingOrder.map(id => byId.get(id)).filter(Boolean) }) :
         active ? h("div", { className: "turn-count" }, h("b", null, remaining.length), "في الانتظار") :
-        h(TurnWheel, { members: selected.map(id => byId.get(id)) })),
+        h(TurnWheel, { members: selected.filter(id => !pins.some(p => p.id === id)).map(id => byId.get(id)) })),
     spin ? h("p", { role:"status", className:"turn-status" }, busy ? "جارٍ حفظ الترتيب…" : "ترتيب المشاركين…") :
     h(React.Fragment, null,
       last && h("section", { className:"card" }, h("div", { className:"sub" }, "آخر دور · أسبوع ", fmtFull(last.week)),
@@ -1195,6 +1257,33 @@ function RotationPanel() {
         h("p", { className:"sub" }, "الأول في الترتيب الحالي · ", remaining[0]?.name || "—", " · ", remaining[0]?.weid),
         overdue && h("div", { className:"note" }, missing.length ?
           "في انتظار تسجيل نشاط " + missing.length + " من المشاركين. سجّل 0 لمن لم ينشط." : "بانتظار مزامنة مسؤول الصناديق")),
+      allowed && (active || selected.length >= 2) && h("section", { className:"card turn-admin" },
+        h("strong", null, active ? "إدارة الدورة" : "مقاعد الأولوية · اختياري"),
+        !active && h("small", { className:"sub" }, "اختر عضواً ورقم دوره ثم اضغط تثبيت. الأولوية تخص الترتيب الأول فقط."),
+        available.length > 0 && h("div", { className:"turn-edit" },
+          h("select", { className:"input", id:"turn-member", "aria-label":"العضو", value:candidate, disabled:busy,
+            onChange:e => setCandidate(e.target.value) },
+            h("option", {value:""}, "اختر عضواً"),
+            available.map(m => h("option", {key:m.id,value:m.id}, m.name + " · " + m.weid))),
+          !active && h("select", { className:"input", id:"turn-place", "aria-label":"رقم الدور", value:place,
+            onChange:e => setPlace(e.target.value) }, h("option", {value:""}, "الدور"),
+            selected.map((_,i) => h("option", {key:i,value:i+1,disabled:pins.some(p=>p.place===i+1)}, i+1))),
+          h(Btn, { className:"turn-apply", disabled:busy || !available.some(m=>m.id===candidate) || (!active && !place),
+            onClick:() => {
+              if (active) return manage(false);
+              setPins([...pins,{id:candidate,place:Number(place)}].sort((a,b)=>a.place-b.place));
+              setCandidate(""); setPlace("");
+            } }, active ? "إضافة في آخر الصف" : "تثبيت")),
+        active && h("small", { className:"sub" }, "إعادة الضبط تلغي الصف الحالي وتفتح التسجيل من جديد. يبقى سجل الأدوار السابقة والنشاط محفوظين."),
+        active && h(ConfirmBtn, { key:JSON.stringify([r.week,r.queue]), className:"turn-reset", disabled:busy,
+          label:"إعادة ضبط الدورة", onConfirm:()=>manage(true) })),
+      slots.length > 0 && h("section", { className:"card turn-admin" },
+        h("strong", null, "مقاعد الأولوية عند البداية"),
+        slots.map(p => h("div", { key:p.id, className:"turn-slot" },
+          h("b", {className:"t-gold"}, p.place),
+          h("bdi", null, byId.get(p.id)?.name || "عضو سابق", " · ", byId.get(p.id)?.weid),
+          !active && allowed && h(Btn, {onClick:()=>setPins(pins.filter(s=>s.id!==p.id))}, "إلغاء"))),
+        !active && invalid && h("small", {role:"alert"}, "راجع المقاعد أو أضف مشاركين لتصحيح أرقام الأدوار.")),
       !active && !allowed ? h(Empty, { icon:"Users", title:"لا توجد دورة جارية" }) :
       h(React.Fragment, null,
         h(SearchBox, { id:"turn-search", value:query, onChange:setQuery }),
@@ -1202,12 +1291,13 @@ function RotationPanel() {
           selected.length < 2 ? "اختر مشاركين على الأقل بالاسم أو المعرّف." : "تأكّد من المشاركين قبل البدء. يبقى الترتيب محفوظاً حتى تنتهي الدورة."),
         !active && h("div", { className:"turn-controls" },
           h(Btn, { onClick:toggleAll, disabled:!visible.length }, allVisible ? "إلغاء تحديد الظاهر" : "تحديد الظاهر"),
-          h(Btn, { kind:"gold", className:"turn-start", icon:"RotateCw", disabled:selected.length < 2 || busy, onClick:start }, "ROLL · ", selected.length)),
+          h(Btn, { kind:"gold", className:"turn-start", icon:"RotateCw", disabled:selected.length < 2 || busy || invalid, onClick:start }, "ROLL · ", selected.length)),
         h("div", { className:"turn-list card card-flush" }, visible.length ? visible.map(participant) :
           h(Empty, { icon:"Search", title:"لا نتائج مطابقة" }))),
       r.order?.length > 0 && h("details", { className:"turn-log" },
-        h("summary", null, "الترتيب الأصلي · ", fmtFull(r.start)),
-        h("ol", null, r.order.map(id => h("li", { key:id }, byId.get(id)?.name || "عضو سابق", " · ", byId.get(id)?.weid)))),
+        h("summary", null, "ترتيب البداية والإضافات · ", fmtFull(r.start)),
+        h("ol", null, r.order.map(id => h("li", { key:id }, byId.get(id)?.name || "عضو سابق", " · ", byId.get(id)?.weid,
+          r.additions?.some(a=>a.id===id) && " · انضم لاحقاً")))),
       history.length > 0 && h("details", { className:"turn-log" }, h("summary", null, "سجل الأدوار"),
         history.map(e => h("div", { key:e.week, className:"turn-record" },
           h("strong", null, fmtFull(e.week), " · ", e.member ? e.member.name + " · " + e.member.weid : "لا أحد"),
