@@ -5,19 +5,18 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
   const intro = await b.newPage({viewport:{width:390,height:800}});
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
-  {
-    await intro.waitForSelector('.storm-on',{timeout:4500});
-    ok(await intro.evaluate(()=>document.querySelector('.gate-frame canvas.storm-scene').width===128 && !document.querySelector('video')),'mobile smoke renderer stays inside the gate');
-    await intro.waitForSelector('.glass-hit',{timeout:5000});
-    ok(await intro.locator('canvas.glass-facets').count()===1,'3D glass overlay mounted');
-    await intro.waitForFunction(()=>['.splash','.storm-sign','.storm-sign .gate-brand'].every(selector=>{
-      const node=document.querySelector(selector);
-      return node && +getComputedStyle(node).opacity>.85;
-    }),null,{timeout:3500});
-    ok(true,'emblem visible after the impact');
-  }
+  await intro.waitForSelector('.gate-playing');
+  await intro.click('.thunder-audio');
+  await intro.waitForSelector('.thunder-audio[aria-pressed=true]');
+  await intro.waitForSelector('.struck',{timeout:5500});
+  ok(await intro.locator('.splash canvas,.splash video').count()===0,'no old effects during lightning');
+  await intro.waitForFunction(()=>['.splash','.night-stage','.gate-brand','.gate-brand strong'].every(selector=>{
+    const node=document.querySelector(selector);
+    return node && +getComputedStyle(node).opacity>.85;
+  }),null,{timeout:3000});
+  ok(true,'emblem visible after lightning');
   await intro.waitForSelector('.splash',{state:'detached',timeout:10000});
-  ok(await intro.locator('html.booting,canvas.storm-scene,canvas.glass-facets').count()===0,'intro releases canvases and reveals app');
+  ok(await intro.locator('html.booting,.night-stage').count()===0,'intro releases app');
   await intro.close();
   const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
     p.on('pageerror', e => errs.push(m + ': ' + e.message));
