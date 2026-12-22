@@ -887,7 +887,6 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
 .gate-dust::after{scale:-1.35 1.35;filter:blur(1px)}
 .gate-brand{display:grid;justify-items:center;gap:14px;opacity:0;color:#ffe1ae;text-shadow:0 2px 20px #f4af52a6}
 .gate-brand strong{font:600 clamp(18px,4.6svh,38px)/1 Georgia,serif;letter-spacing:.34em;text-indent:.34em}
-.gate-brand .logo-img img{filter:brightness(1.65) contrast(1.08) drop-shadow(0 0 12px #f2b66080)}
 .gate-brand .logo-img::after{animation:none}
 .gate-leaf{
   position:absolute;inset-block:0;background-image:var(--stone);background-size:var(--width) var(--height);
@@ -1105,33 +1104,34 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
  @keyframes track-time{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 }
 @media(prefers-reduced-motion:reduce){.show-first,.show-progress{display:none}}
-/* One strike, followed by a slow bronze afterglow. */
-.thunder-audio{position:absolute;z-index:5;right:18px;top:calc(18px + env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border:1px solid #fff3;border-radius:50%;background:#05070a9c;color:#f2e7d2}
-.thunder-audio[aria-pressed=true]{color:#ffdc93;border-color:#ffc87699}
+/* One strike, followed by a gradual silver reveal. */
+.thunder-audio{position:absolute;z-index:5;right:18px;top:calc(18px + env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border:1px solid #fff3;border-radius:50%;background:#05070a9c;color:#dae5f4}
+.thunder-audio[aria-pressed=true]{color:#eff7ff;border-color:#b6d6ff99}
 .night-stage{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;overflow:hidden;background:#010103;opacity:0;z-index:2}
-.night-stage::before,.night-stage::after,.night-mist{content:"";position:absolute;inset:0;opacity:0}
+.night-stage::before,.night-stage::after{content:"";position:absolute;inset:0;opacity:0}
 .night-stage::before{background:radial-gradient(ellipse at 50% 40%,#d1e5ff 0%,#6882b599 23%,#192e5280 46%,transparent 75%)}
 .night-stage::after{background:radial-gradient(ellipse at 50% 45%,transparent 25%,#01010377 68%,#000 98%)}
-.night-mist{inset:-10%;background:radial-gradient(ellipse 32% 26% at 51% 47%,#bd824699,transparent),radial-gradient(ellipse 43% 10% at 36% 58%,#8c341b59,transparent),radial-gradient(ellipse 42% 15% at 70% 41%,#66413244,transparent)}
 .night-bolt{position:absolute;width:min(100%,72svh);height:100%;top:0;opacity:0;filter:drop-shadow(0 0 3px #abd6ff) drop-shadow(0 0 11px #79a3ff)}
 .night-stage .gate-brand{position:relative;z-index:1;gap:clamp(16px,3svh,32px)}
-.night-stage .logo-img{width:clamp(108px,21svh,200px)!important;height:auto!important;aspect-ratio:.8316}
-.night-stage .logo-img img{filter:contrast(1.09) brightness(1.32) drop-shadow(0 0 14px #f7bc7088) drop-shadow(0 12px 12px #000)}
-.night-stage strong{color:#f7d9a6;text-shadow:0 1px 2px #000,0 0 18px #cc803a99;letter-spacing:.45em;text-indent:.45em}
-.night-stage strong::after{content:"";display:block;width:100%;height:1px;margin-top:12px;background:linear-gradient(90deg,transparent,#dfa85d,transparent)}
+
+.night-stage .logo-img{width:min(54vw,23svh,220px)!important;height:auto!important;aspect-ratio:.8316;isolation:isolate}
+.night-stage .logo-img img{filter:saturate(.38) brightness(1.48) contrast(1.12) drop-shadow(0 0 1px #e0efffcc) drop-shadow(0 0 8px #92bfff55)}
+.night-stage .logo-img::before{z-index:1;background:linear-gradient(145deg,#daf0ff66,#647f9a22 43%,#c9e6ff55 68%,#5f779633);mix-blend-mode:screen}
+.night-stage .logo-img::after{z-index:2}
+.night-stage strong{color:#e2edfb;text-shadow:0 0 16px #a5cbff55;letter-spacing:.45em;text-indent:.45em}
+.night-stage strong::after{content:"";display:block;width:100%;height:1px;margin-top:12px;background:linear-gradient(90deg,transparent,#bad6ff99,#fff,#bad6ff99,transparent)}
 @media(prefers-reduced-motion:no-preference){
  .gate-playing .night-stage{animation:nightfall .76s ease-in 2.46s forwards}
- .struck .night-stage::before{animation:sky-strike 1.15s ease-out both}
+ .struck .night-stage::before{animation:sky-strike .85s ease-out both}
  .struck .night-bolt{animation:bolt-trace .74s linear both}
  .struck .night-stage::after{opacity:1}
- .struck .night-mist{animation:ash-drift 3s ease-out both}
- .struck .gate-brand{animation:night-arrival 2.88s cubic-bezier(.15,.75,.19,1) both}
- .struck .gate-brand strong{animation:night-title 1.1s ease-out .67s both}
- .struck .logo-img::after{animation:gate-shine 1.25s ease-in-out .55s both}
+ .struck .gate-brand{animation:night-arrival 1.65s ease-in-out .18s both,night-focus 2.85s cubic-bezier(.16,.6,.28,1) both}
+ .struck .gate-brand strong{animation:night-title .93s ease-out 1s both}
+ .struck .logo-img::after{animation:gate-shine 1.12s ease-in-out 1.08s both}
 }
 @keyframes nightfall{to{opacity:1}}
-@keyframes sky-strike{0%{opacity:0}9%{opacity:.94}22%{opacity:.46}100%{opacity:0}}
+@keyframes sky-strike{0%{opacity:0}9%{opacity:.72}22%{opacity:.3}100%{opacity:0}}
 @keyframes bolt-trace{0%{clip-path:inset(0 0 98%);opacity:0}13%{clip-path:inset(0);opacity:1}37%{opacity:.82}100%{opacity:0;clip-path:inset(0)}}
-@keyframes ash-drift{0%{opacity:0;transform:translateX(-4%) scale(.75)}38%{opacity:.96}100%{opacity:.7;transform:translateX(2%) scale(1.22)}}
-@keyframes night-arrival{0%{opacity:0;transform:scale(.6)}5%{opacity:1;transform:scale(.92)}8%{transform:translate(1%,-1%) scale(.96)}11%{transform:translate(-.6%,.6%) scale(.94)}18%{transform:scale(.95)}100%{opacity:1;transform:scale(1.13)}}
+@keyframes night-arrival{from{opacity:0}to{opacity:1}}
+@keyframes night-focus{from{transform:translateY(12px) scale(.8)}to{transform:translateY(0) scale(1.04)}}
 @keyframes night-title{from{opacity:0;letter-spacing:.8em;text-indent:.8em;transform:translateY(7px)}to{opacity:1;letter-spacing:.45em;text-indent:.45em;transform:none}}

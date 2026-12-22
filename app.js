@@ -559,7 +559,6 @@ function Splash({ onDone }) {
         h("div",{className:"gate-leaf gate-right"}),
         h("div",{className:"gate-light"}))),
     h("div",{className:"night-stage","aria-hidden":true},
-      h("div",{className:"night-mist"}),
       h(Lightning),
       h("div",{className:"gate-brand"},h(Logo,{size:168}),h("strong",{dir:"ltr"},"SOA"))),
     Audio && !struck && h("button",{type:"button",className:"thunder-audio","aria-pressed":sound,onClick:toggleSound,
