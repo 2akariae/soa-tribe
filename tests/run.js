@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     p.on('pageerror', e => errs.push(m + ': ' + e.message));
     await p.goto('file://' + path.resolve(__dirname, 'index.html') + '#' + m);
     await p.waitForSelector('.splash', { timeout: 5000 }).catch(() => {});
-    ok(await p.locator('.splash canvas').count() === 0, 'splash has no tornado canvas');
+    ok(await p.locator('.gate-frame .gate-leaf').count() === 2, 'both gate leaves mounted');
     await p.locator('.splash-skip').click({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('.splash', { state: 'detached', timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500); return p; };
   const more = async (p, t) => { await p.click('.nav-btn:has-text("المزيد")'); await p.waitForTimeout(250); await p.click(`.menu-item:has-text("${t}")`); await p.waitForTimeout(350); };
   const title = p => p.locator('.header-title').innerText();

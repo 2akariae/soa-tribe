@@ -101,7 +101,6 @@ const RANKS = ["عضو", "مشرف", "نائب", "شيخ"];
 const LEADER_RANK = "رئيس";
 const RANK_ORDER = [LEADER_RANK, "نائب", "شيخ", "مشرف", "عضو"];
 const rankIdx = (r) => { const i = RANK_ORDER.indexOf(r); return i < 0 ? RANK_ORDER.length : i; };
-const ROLE_RANK = { leader: LEADER_RANK, admin: "مشرف" };
 const acctOf = (db, weid) => { const k = norm(weid).toLowerCase(); return k ? db.users.find((u) => norm(u.weid).toLowerCase() === k) : void 0; };
 const TIERS = {
   normal: { label: "عادي", sub: "ألعاب مصغّرة", icon: "Package" },
@@ -466,6 +465,7 @@ function useDraft(src, key, section) {
 }
 function Splash({ onDone }) {
   const h = React.createElement;
+  const [ready, setReady] = useState(false);
   const finish = () => {
     document.documentElement.classList.remove("booting");
     onDone();
@@ -473,21 +473,37 @@ function Splash({ onDone }) {
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     if (motion.matches) { finish(); return; }
-    const reveal = setTimeout(() => document.documentElement.classList.remove("booting"), 990);
-    const end = setTimeout(finish, 1400);
+    let cancelled = false;
+    const photo = new Image();
+    const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
+    photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
+    const timeout = setTimeout(finish, 1400);
+    photo.decode().then(() => {
+      if (cancelled) return;
+      clearTimeout(timeout);
+      setReady(true);
+    }).catch(() => { if (!cancelled) finish(); });
     motion.addEventListener("change", finish);
     return () => {
-      clearTimeout(reveal);
-      clearTimeout(end);
+      cancelled = true;
+      clearTimeout(timeout);
       motion.removeEventListener("change", finish);
     };
   }, []);
-  return h("div", { className: "splash motion-intro" },
-    h("div", { className: "soa-intro" },
-      h("div", { className: "soa-seal" }, h(Logo, { size: 124 })),
-      h("div", { className: "soa-type", dir: "ltr", "aria-label": "SOA", role: "img" },
-        [..."SOA"].map(c => h("span", { key:c, "aria-hidden":true }, c))),
-      h("div", { className: "soa-rule", "aria-hidden": true })),
+  useEffect(() => {
+    if (!ready) return;
+    const reveal = setTimeout(() => document.documentElement.classList.remove("booting"), 3100);
+    const end = setTimeout(finish, 3650);
+    return () => { clearTimeout(reveal); clearTimeout(end); };
+  }, [ready]);
+  return h("div", { className: "splash" + (ready ? " gate-playing" : "") },
+    h("div", { className: "gate-wall", "aria-hidden":true },
+      h("div", {className:"gate-frame"},
+        h("div", {className:"gate-dust"}),
+        h("div", {className:"gate-brand"}, h(Logo,{size:96}), h("strong",{dir:"ltr"},"SOA")),
+        h("div", {className:"gate-leaf gate-left"}),
+        h("div", {className:"gate-leaf gate-right"}),
+        h("div", {className:"gate-light"}))),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
 
