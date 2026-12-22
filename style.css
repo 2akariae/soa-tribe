@@ -937,8 +937,8 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
 .storm-glass::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 46.1% 42.3%,#fff 0%,#d6e7ff70 1%,transparent 9%)}
 .glass-facets{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 .storm-sign{z-index:2;display:grid;place-items:center;
-  background:radial-gradient(ellipse closest-side at 50% 48%,#51361f 0%,#211a14 45%,#0a0909 100%)}
-.storm-sign .gate-brand{opacity:1;gap:22px;position:relative}
+  background:radial-gradient(ellipse at 50% 46%,#382518 0%,#16120f 32%,#080809 70%)}
+.storm-sign .gate-brand{opacity:1;gap:22px;position:relative;z-index:1}
 .storm-sign .logo-img{width:clamp(104px,18svh,166px)!important;height:auto!important;aspect-ratio:.8316}
 .storm-sign strong{font-size:clamp(28px,5svh,48px)}
 .storm-sign strong::before,.storm-sign strong::after{content:"";display:inline-block;width:min(14vw,75px);height:1px;vertical-align:middle;
@@ -950,11 +950,11 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
   .storm-on .storm-scene{opacity:1;animation:storm-crossfade .46s ease-out both}
   .glass-hit .storm-scene{animation:gate-fade .32s ease both}
   .glass-hit .gate-wall{animation:impact-shake .49s ease-out both}
-  .glass-hit .storm-glass{animation:glass-spread .16s ease-out both,glass-out .43s ease-in .22s forwards}
-  .glass-hit .storm-sign{animation:sign-light .53s ease .61s forwards}
-  .glass-hit .storm-sign .gate-brand{animation:emblem-arrive 1.09s cubic-bezier(.16,.77,.24,1) .86s both}
-  .glass-hit .storm-sign strong{animation:gate-brand-in .64s ease 1.29s both}
-  .glass-hit .storm-sign .logo-img::after{animation:gate-shine .84s ease 1.41s both}
+  .glass-hit .storm-glass{animation:glass-spread .19s ease-out both,glass-out .64s ease-in .3s forwards}
+  .glass-hit .storm-sign{animation:sign-light .7s ease .39s forwards}
+  .glass-hit .storm-sign .gate-brand{animation:emblem-arrive 1.13s cubic-bezier(.16,.77,.24,1) .64s both}
+  .glass-hit .storm-sign strong{animation:gate-brand-in .7s ease 1.08s both}
+  .glass-hit .storm-sign .logo-img::after{animation:gate-shine .95s ease 1.12s both}
   .storm-lite.glass-hit .gate-wall{animation:impact-lite .36s ease-out both}
 }
 @keyframes gate-approach{from{transform:scale(1.09)}to{transform:scale(1.14)}}
@@ -970,7 +970,7 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
 @keyframes glass-spread{0%{opacity:.45;clip-path:circle(2% at 46.1% 42.3%)}to{opacity:1;clip-path:circle(115% at 46.1% 42.3%)}}
 @keyframes glass-out{to{transform:scale(1.34) translateY(3%);opacity:0}}
 @keyframes sign-light{to{opacity:1}}
-@keyframes emblem-arrive{from{opacity:0;transform:scale(1.54) translateY(-6%)}to{opacity:1;transform:none}}
+@keyframes emblem-arrive{from{opacity:0;transform:scale(.74) translateY(13px)}62%{opacity:1;transform:scale(1.035)}to{opacity:1;transform:none}}
 .login-logo .logo-img::before{z-index:1;background:linear-gradient(155deg,#ffdf9855,#efb77440 56%,#ffda8d66);mix-blend-mode:screen}
 .logo-img img[hidden]{display:none}
 .auth-mark{display:flex;gap:.32em;font:600 44px/1 Georgia,serif;color:#ffe3aa;text-shadow:0 3px 24px #ffcf7040}
@@ -1150,3 +1150,22 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
  @keyframes track-time{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 }
 @media(prefers-reduced-motion:reduce){.show-first,.show-progress{display:none}}
+
+/* The same amber current binds the impact to the emblem. */
+.impact-wave{position:absolute;left:46.1%;top:42.3%;width:24px;height:24px;margin:-12px;z-index:4;pointer-events:none;border:1px solid #ffe1a0;border-radius:50%;box-shadow:0 0 10px #ffc66d99,inset 0 0 8px #ffd18555}
+.emblem-halo{position:absolute;top:48%;left:50%;width:min(78vw,50svh);aspect-ratio:1;border-radius:50%;translate:-50% -50%;background:radial-gradient(circle,#d69b4140,transparent 64%)}
+.emblem-halo::before,.emblem-halo::after{content:"";position:absolute;inset:7%;border:1px solid #edc58a38;border-radius:50%;box-shadow:0 0 20px #c2812021}
+.emblem-halo::before{border-left-color:transparent;border-right-color:transparent;rotate:35deg}
+.emblem-halo::after{inset:2%;border-style:dashed;border-color:#efc88921}
+.emblem-sparks{position:absolute;inset:15% 12%;pointer-events:none;background:radial-gradient(circle at 25% 20%,#fff1b5 0 1px,transparent 2px),radial-gradient(circle at 74% 28%,#ffe4a1 0 1px,transparent 2px),radial-gradient(circle at 17% 63%,#f5c474 0 1px,transparent 2px),radial-gradient(circle at 84% 70%,#ffe8b4 0 1px,transparent 2px),radial-gradient(circle at 66% 84%,#deb479 0 1px,transparent 2px)}
+.storm-sign .gate-brand .logo-img img{filter:brightness(1.17) contrast(1.06) drop-shadow(0 0 24px #dfa45769)}
+@media(prefers-reduced-motion:no-preference){
+ .impact-wave{animation:impact-ring .73s cubic-bezier(.1,.61,.21,1) both}
+ .glass-hit .emblem-halo{animation:halo-arrive 1.7s ease .5s both}
+ .glass-hit .emblem-halo::before{animation:halo-orbit 7s ease-out both}
+ .glass-hit .emblem-sparks{animation:emblem-air 2s ease-out .51s both}
+}
+@keyframes impact-ring{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(39)}}
+@keyframes halo-arrive{from{opacity:0;transform:scale(.47)}to{opacity:1;transform:none}}
+@keyframes halo-orbit{from{transform:rotate(-70deg)}to{transform:rotate(30deg)}}
+@keyframes emblem-air{from{opacity:0;transform:translateY(24px) scale(.67)}35%{opacity:.75}to{opacity:0;transform:translateY(-32px) scale(1.12)}}

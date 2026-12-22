@@ -507,7 +507,7 @@ function animateVortex(canvas, lite) {
     last=elapsed;
     drift+=(target-drift)*.09;
     const t=elapsed/1000, rise=ease(t/.98), pull=ease((t-2.94)/.46);
-    const spin=t*5.3+t*t*.72, strength=1-pull;
+    const spin=t*5.3+t*t*.72+pull*3.8, strength=1-pull;
     const floor=804-412*pull, height=665*(.14+.86*rise)*strength;
     const axis=q=>180-13*pull+strength*(sin(q*6.7+t*2.6)*24+sin(q*11-t*3)*7+drift*44*q);
     const radius=q=>strength*(10+34*q+90*q**3+24*(1-q)**12)*(1+.065*sin(20*q-spin));
@@ -593,6 +593,16 @@ function animateVortex(canvas, lite) {
     puff(gold,167,floor-height*.6,112,130,pull*.88);
     puff(core,167,floor-height*.6,115,11,pull);
     puff(core,167,floor-height*.6,28,28,pull);
+    // Carry the funnel's warm light into the exact point of impact.
+    if (pull>.01) {
+      ctx.globalCompositeOperation="lighter";
+      ctx.globalAlpha=pull*.74;
+      ctx.strokeStyle="#ffe5aa";
+      ctx.lineWidth=1.2;
+      ctx.beginPath();
+      ctx.ellipse(167,392,12+44*(1-pull),5+18*(1-pull),spin,0,tau);
+      ctx.stroke();
+    }
   }
   frameId=requestAnimationFrame(draw);
   return () => {
@@ -660,8 +670,8 @@ function ImpactGlass({ vortex, lite }) {
         const sx=sin(f.ax*t), sy=sin(f.ay*t), cx=cos(f.ax*t), cy=cos(f.ay*t);
         const move = t*f.speed;
         const dx = unit*move*(cos(f.angle)*.69+f.bias*.3);
-        const dy = unit*(move*sin(f.angle)*.66+t*t*.74);
-        const z = move*depth*.75;
+        const dy = unit*(move*sin(f.angle)*.56+t*t*.52);
+        const z = move*depth*.63;
         const face = f.points.map(([a,b])=>{
           const u=a-f.cx, v=b-f.cy;
           const k=depth/Math.max(depth*.16,depth-z+u*sy-v*sx*cy);
@@ -794,7 +804,10 @@ function Splash({ onDone }) {
         h("div", {className:"gate-light"}))),
     storm && h("div",{className:"storm-glass","aria-hidden":true}),
     impact && h(ImpactGlass,{vortex,lite}),
-    storm && h("div",{className:"storm-sign","aria-hidden":true},brand()),
+    impact && h("div",{className:"impact-wave","aria-hidden":true}),
+    storm && h("div",{className:"storm-sign","aria-hidden":true},
+      h("div",{className:"emblem-halo"}),brand(),
+      h("div",{className:"emblem-sparks"})),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
 
