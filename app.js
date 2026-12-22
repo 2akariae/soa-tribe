@@ -83,7 +83,11 @@ function Icon({ n, size = 20, sw = 1.8, className = "" }) {
 function Logo({ size = 120 }) {
   return /* @__PURE__ */ React.createElement("span", { className: "logo-img", role: "img", "aria-label": "شعار القبيلة", style: { width: Math.round(size * 0.8316), height: size } }, /* @__PURE__ */ React.createElement("img", {
     src: "logo-emblem.webp", alt: "", decoding: "async", draggable: false,
-    onError: (e) => { e.currentTarget.onerror = null; e.currentTarget.src = "logo.jpeg"; }
+    onError: (e) => {
+      const img = e.currentTarget;
+      if (img.getAttribute("src") === "logo.jpeg") img.hidden = true;
+      else img.src = "logo.jpeg";
+    }
   }));
 }
 const THRESHOLD = 900;
@@ -460,60 +464,58 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
-// Splash cinematic: tornado -> collapse -> flash -> logo reveal -> wordmark -> open. Awqat b ms (7ewlha hna).
-// مظهر الدخول: عدّل هذه الأرقام فقط. intensity = كثافة الدخان والإضاءة، grain = حبيبات الفيلم، push = اقتراب الكاميرا
-const SPLASH_LOOK = { intensity: 0, grain: .025, push: .08 };
-const SPL = { storm: 40, collapse: 160, reveal: 250, word: 460, open: 980, done: 1660 };
 function Splash({ onDone }) {
-  const [phase, setPhase] = useState(0);
-  const reduce = useMemo(() => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
-  useEffect(() => {
-    const T = SPL;
-    const unboot = () => document.documentElement.classList.remove("booting");
-    if (reduce) { unboot(); onDone(); return; }
-    const ids = [
-      setTimeout(() => setPhase(1), T.storm),
-      setTimeout(() => setPhase(2), T.collapse),
-      setTimeout(() => setPhase(3), T.reveal),
-      setTimeout(() => setPhase(4), T.word),
-      setTimeout(() => { unboot(); setPhase(5); }, T.open),
-      setTimeout(() => { unboot(); onDone(); }, T.done)
-    ];
-    return () => ids.forEach(clearTimeout);
-  }, []);
-  const cls = Array.from({ length: phase }, (_, i) => "ph" + (i + 1)).join(" ");
   const h = React.createElement;
-  const skip = () => { document.documentElement.classList.remove("booting"); onDone(); };
-  const brand = h("div", { className: "splash-logo" },
-    h("div", { className: "splash-glow" }),
-    h(Logo, { size: 280 }),
-    h("div", { className: "splash-word" },
-      h("div", { className: "splash-soa", lang: "en", role: "img", "aria-label": "SOA" },
-        ["S", "O", "A"].map((ch, i) => h("span", { key: i, className: "splash-ch gold-text", style: { "--i": i }, "aria-hidden": "true" }, ch))),
-      h("div", { className: "splash-rule" }),
-      h("div", { className: "splash-ar" }, "أبناء الفوضى")));
-  const layer = (side) => h("div", { key: side, className: `splash-half ${side}`, "aria-hidden": side === "l" ? "true" : void 0 },
-    h("div", { className: "splash-sky" }),
-    h("div", { className: "splash-vignette" }));
-  return h("div", { className: `splash ${cls}`, "aria-label": "شاشة الدخول", style: { "--grain": SPLASH_LOOK.grain } },
-    h("div", { className: "splash-light" }),
-    h("div", { className: "splash-dustfall" }),
-    layer("l"), layer("r"), brand,
-    h("div", { className: "splash-grade" }),
-    h("div", { className: "splash-flash" }),
-    h("div", { className: "splash-flash fr" }),
-    h("div", { className: "splash-flash fb" }),
-    h("div", { className: "splash-rays" }),
-    h("div", { className: "splash-streak" }),
-    h("div", { className: "splash-ring" }),
-    h("div", { className: "splash-ring r2" }),
-    h("div", { className: "splash-seam" }),
-    h("div", { className: "splash-reveal-wash", "aria-hidden": "true" }),
-    h("div", { className: "splash-grain" }),
-    h("button", { type: "button", className: "splash-skip", onClick: skip }, "تخطي"));
+  const finish = () => {
+    document.documentElement.classList.remove("booting");
+    onDone();
+  };
+  useEffect(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    if (motion.matches) { finish(); return; }
+    const reveal = setTimeout(() => document.documentElement.classList.remove("booting"), 990);
+    const end = setTimeout(finish, 1400);
+    motion.addEventListener("change", finish);
+    return () => {
+      clearTimeout(reveal);
+      clearTimeout(end);
+      motion.removeEventListener("change", finish);
+    };
+  }, []);
+  return h("div", { className: "splash motion-intro" },
+    h("div", { className: "soa-intro" },
+      h("div", { className: "soa-seal" }, h(Logo, { size: 124 })),
+      h("div", { className: "soa-type", dir: "ltr", "aria-label": "SOA", role: "img" },
+        [..."SOA"].map(c => h("span", { key:c, "aria-hidden":true }, c))),
+      h("div", { className: "soa-rule", "aria-hidden": true })),
+    h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
+}
+
+function useClickFeedback() {
+  useEffect(() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const feedback = e => {
+      const button = e.target.closest?.("button:enabled, [role='button']:not([aria-disabled='true'])");
+      if (!button || reduced.matches || !button.animate) return;
+      const rect = button.getBoundingClientRect();
+      const x = e.detail ? e.clientX : rect.left + rect.width / 2;
+      const y = e.detail ? e.clientY : rect.top + rect.height / 2;
+      const spot = document.createElement("i");
+      spot.className = "tap-light";
+      spot.setAttribute("aria-hidden", "true");
+      spot.style.left = x + "px";
+      spot.style.top = y + "px";
+      document.body.appendChild(spot);
+      const wave = spot.animate([{ opacity:.88, transform:"scale(.15)" }, { opacity:0, transform:"scale(1)" }],
+        { duration:340, easing:"ease-out" });
+      wave.onfinish = wave.oncancel = () => spot.remove();
+    };
+    document.addEventListener("click", feedback, true);
+    return () => document.removeEventListener("click", feedback, true);
+  }, []);
 }
 function AuthShell({ sub, children }) {
-  return /* @__PURE__ */ React.createElement("div", { className: "login gutter" }, /* @__PURE__ */ React.createElement("div", { className: "col" }, /* @__PURE__ */ React.createElement("div", { className: "login-logo" }, /* @__PURE__ */ React.createElement(Logo, { size: 130 }), /* @__PURE__ */ React.createElement("div", { className: "disp gold-text", style: { fontSize: 30, fontWeight: 700, lineHeight: 1.2 } }, "أبناء الفوضى"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, sub)), children));
+  return /* @__PURE__ */ React.createElement("div", { className: "login gutter" }, /* @__PURE__ */ React.createElement("div", { className: "col" }, /* @__PURE__ */ React.createElement("div", { className: "login-logo" }, /* @__PURE__ */ React.createElement(Logo, { size: 100 }), React.createElement("strong", { className:"auth-mark", dir:"ltr" }, "SOA"), /* @__PURE__ */ React.createElement("div", { className: "disp gold-text", style: { fontSize: 30, fontWeight: 700, lineHeight: 1.2 } }, "أبناء الفوضى"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, sub)), children));
 }
 function PwInput({ id, value, onChange, show, setShow, placeholder = "••••••••", autoComplete = "off" }) {
   return /* @__PURE__ */ React.createElement("div", { className: "pw-wrap" }, /* @__PURE__ */ React.createElement("input", { id, className: "input", type: show ? "text" : "password", value, autoComplete, autoCapitalize: "off", onChange: (e) => onChange(e.target.value), onPaste: (e) => applyPastedText(e, (event) => onChange(event.target.value)), placeholder }), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", onClick: () => setShow((s) => !s), "aria-label": show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور" }, /* @__PURE__ */ React.createElement(Icon, { n: show ? "EyeOff" : "Eye", size: 20 })));
@@ -1767,6 +1769,7 @@ function App() {
   const [tab, setTab] = useState("home");
   const [sub, setSub] = useState(null);
   const navHistory = useRef([]);
+  const returning = useRef(false);
   const directory = useRef({});
   const drafts = useRef(new Map());
   useEffect(() => {
@@ -1940,6 +1943,7 @@ function App() {
       return;
     }
     if (k !== tab || sub) { navHistory.current.push(currentRoute()); history.pushState({ nav: 1 }, ""); }
+    returning.current = false;
     setTab(k);
     setSub(null);
   };
@@ -1947,11 +1951,13 @@ function App() {
     navHistory.current.push(currentRoute());
     history.pushState({ nav: 1 }, "");
     setTab("more");
+    returning.current = false;
     setSub(k);
   };
   const popRoute = () => {
     const previous = navHistory.current.pop();
     if (!previous) return false;
+    returning.current = true;
     returnScroll.current = previous.y;
     setTab(previous.tab);
     setSub(previous.sub);
@@ -1986,12 +1992,12 @@ function App() {
           h("button", { type: "button", className: "icon-btn back-action", "aria-label": "رجوع للصفحة السابقة", onClick: goBack },
             h(Icon, { n: "ArrowRight", size: 23, sw: 2.2 })),
         h("div", { className: "header-heading" },
-          h("h1", { className: "header-title" }, TITLES[page]),
+          h("h1", { className: "header-title", key: page }, TITLES[page]),
           h("div", { className: "header-meta" }, h("span", { className: "header-sub" }, "SOA"),
             h("span", { className: "sync-state " + (!online ? "is-offline" : "is-" + saveState), role: "status" },
               h("i", { "aria-hidden": true }), sync))),
         h("div", { className: "role-chip" }, h(Icon, { n: R(me.role).icon, size: 16 }), R(me.role).label))),
-    h("main", { className: "main gutter col", key: page, "data-page": page }, body),
+    h("main", { className: "main gutter col" + (returning.current ? " returning" : ""), key: page, "data-page": page }, body),
     h("nav", { className: "nav", "aria-label": "التنقل الرئيسي" },
       h("div", { className: "nav-in col", style: { "--selected": NAV.findIndex(n => n.k === tab) } },
         h("div", { className: "nav-slider", "aria-hidden": true }),
@@ -2004,6 +2010,7 @@ function App() {
         h(Icon, { n: toast.kind === "warn" ? "AlertTriangle" : "CheckCircle2", size: 18 }), toast.text)) : null);
 }
 function Root() {
+  useClickFeedback();
   const [splash, setSplash] = useState(true);
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(App, null), splash ? /* @__PURE__ */ React.createElement(Splash, { onDone: () => setSplash(false) }) : null);
 }

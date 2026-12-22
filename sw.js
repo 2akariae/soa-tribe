@@ -1,5 +1,5 @@
 // Service worker: shell offline. network-first (bach l-update dima yw9a3 mn ba3d deploy)
-const C = "soa-shell-v4";
+const C = "soa-shell-v5";
 const SHELL = ["/", "/index.html", "/app.js", "/style.css", "/firebase.js", "/soa.svg", "/manifest.webmanifest", "/logo-emblem.webp", "/tailwind-config.js", "/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
