@@ -4,7 +4,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const el = id => document.getElementById(id);
 const token = location.hash.slice(1);
-let rows = [], phase = "", timer;
+let rows = [], phase = "", timer, current;
 function render() {
   const query = el("find").value.trim().toLowerCase();
   const list = document.createDocumentFragment();
@@ -23,19 +23,29 @@ function render() {
   el("empty").hidden = !!list.childElementCount;
   el("names").replaceChildren(list);
 }
-function show(data) {
+function show(data, replay = false) {
   clearTimeout(timer);
-  const reveal = phase === "waiting" && data?.phase === "running" &&
-    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  current = data;
+  const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reveal = (replay || phase === "waiting") && data?.phase === "running" && motion;
   phase = data?.phase || "closed";
   rows = data?.names || [];
   const live = phase === "running";
   el("count").textContent = live ? rows.length : "SOA";
   el("week").textContent = live ? "أسبوع " + data.week : "";
   el("results").hidden = true;
+  el("first").textContent = rows[0] || "";
+  el("play").hidden = !live || !motion;
+  el("presentation").hidden = !reveal;
+  el("status").hidden = reveal;
   document.body.classList.toggle("revealing", reveal);
   render();
   const ready = () => {
+    clearTimeout(timer);
+    el("presentation").hidden = true;
+    el("status").hidden = false;
+    el("play").textContent = "إعادة العرض";
+    el("play").onclick = () => show(current,true);
     document.body.classList.remove("revealing");
     el("status").textContent = live ? "ترتيب الانتظار" : phase === "waiting" ?
       "في انتظار بدء الدورة" : phase === "done" ? "اكتملت الدورة" : "الرابط غير متاح";
@@ -43,7 +53,9 @@ function show(data) {
   };
   if (reveal) {
     el("status").textContent = "جارٍ عرض الترتيب…";
-    timer = setTimeout(ready, 2400);
+    el("play").textContent = "عرض الترتيب الآن";
+    el("play").onclick = ready;
+    timer = setTimeout(ready, 8000);
   } else ready();
 }
 el("find").addEventListener("input", render);

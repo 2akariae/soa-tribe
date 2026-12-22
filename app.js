@@ -1135,20 +1135,67 @@ function useRotationSync(db, me, online, notify) {
   }, [db, me, online, current, retry]);
 }
 
-function TurnWheel({ members, spin }) {
+function TurnWheel({ members }) {
   const count = members.length;
   const sections = Math.max(2, count);
   const step = 360 / sections;
   const slice = "M100 100 L100 4 A96 96 0 0 1 " +
     (100 + 96 * Math.sin(step * Math.PI / 180)) + " " + (100 - 96 * Math.cos(step * Math.PI / 180)) + " Z";
   return h("div", { className: "turn-wheel", "aria-hidden": true },
-    h("svg", { viewBox: "0 0 200 200", className: spin ? "spinning" : "" },
+    h("svg", { viewBox: "0 0 200 200" },
       Array.from({ length: sections }, (_, i) => h("g", { key: i, transform: "rotate(" + (step * i) + " 100 100)" },
         h("path", { d: slice, transform: "rotate(" + (-step / 2) + " 100 100)",
           fill: ["#604293","#315571","#9b7342","#343254"][i % 4], stroke: "#171321", strokeWidth: .8 }),
         count <= 18 && members[i] && h("text", { x:100, y:31, textAnchor:"middle", fill:"#fff", fontSize:13 },
           initial(members[i].name))))),
     h("span", { className: "turn-hub" }, count));
+}
+
+function TurnMemberPicker({ members, value, onChange, disabled }) {
+  const [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  const chosen = members.find(m => m.id === value);
+  const picker = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = e => { if (!picker.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+    };
+  }, [open]);
+  const exact = m => norm(m.weid).toLowerCase() === searchKey(term);
+  const results = members.filter(m => matchQ(m, term)).sort((a,b) =>
+    Number(exact(b)) - Number(exact(a)) || a.name.localeCompare(b.name, "ar", {sensitivity:"base"}));
+  const choose = m => {
+    onChange(m.id);
+    setTerm("");
+    setOpen(false);
+  };
+  const label = m => h(React.Fragment, null,
+    h("span", {className:"pick-avatar", "aria-hidden":true}, initial(m.name)),
+    h("span", {className:"pick-label"}, h("bdi", null, m.name), h("small", {dir:"ltr"}, "ID · ", m.weid)));
+  if (chosen) return h("button", {type:"button", className:"pick-choice", disabled,
+    onClick:()=>{onChange(""); setOpen(true); requestAnimationFrame(()=>document.getElementById("turn-member")?.focus());}},
+    label(chosen), h("span", {className:"t-gold"}, "تغيير"));
+  return h("div", {className:"turn-picker", ref:picker, onFocus:()=>setOpen(true),
+    onKeyDown:e=>{
+      if (e.key==="Escape") {setOpen(false);e.currentTarget.querySelector("input").blur();}
+      if (e.key==="Enter" && e.target.tagName==="INPUT" && results.length &&
+        (results.length===1 || exact(results[0]))) choose(results[0]);
+    }},
+    h("div", {className:"search"}, h(Icon,{n:"Search",size:19}),
+      h("input", {id:"turn-member",type:"search",autoComplete:"off",dir:term ? "auto" : "rtl",disabled,
+        "aria-label":"بحث عن عضو بالاسم أو ID",placeholder:"ابحث بالاسم أو المعرّف",value:term,
+        onClick:()=>setOpen(true),onChange:e=>{setTerm(e.target.value);setOpen(true);}}),
+      open && h("button",{type:"button",className:"icon-btn","aria-label":"إغلاق",
+        onMouseDown:e=>e.preventDefault(),onClick:()=>{setTerm("");setOpen(false);}},h(Icon,{n:"X",size:18}))),
+    open && h("div",{className:"pick-list",key:term},
+      h("small",{className:"sub",role:"status"}, results.length ? "نتائج البحث · "+results.length : "لا يوجد عضو مطابق ضمن المتاحين"),
+      results.map(m=>h("button",{type:"button",key:m.id,disabled,className:"pick-item",
+        onMouseDown:e=>e.preventDefault(),onClick:()=>choose(m)},label(m),h(Icon,{n:"Plus",size:18})))));
 }
 
 function RotationPanel() {
@@ -1162,7 +1209,6 @@ function RotationPanel() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [spin, setSpin] = useState(false);
-  const [pendingOrder, setPendingOrder] = useState([]);
   const timer = useRef(null);
   const panel = useRef(null);
   const r = db.rotation || {};
@@ -1209,7 +1255,7 @@ function RotationPanel() {
   const history = r.history || [];
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (spin) panel.current.scrollIntoView({ block: "start" });
+    if (spin) panel.current.scrollIntoView({ block: "start", behavior:"instant" });
   }, [spin]);
   useEffect(() => { setQuery(""); setPicked([]); setPins([]); setCandidate(""); setPlace(""); }, [r.id, active]);
   const choose = ids => {
@@ -1243,10 +1289,7 @@ function RotationPanel() {
     const order = arrangeTurns(selected, pins);
     if (!order) return;
     const cycle = uid();
-    const free = order.filter(id => !pins.some(p => p.id === id));
-    setPendingOrder(free);
     setBusy(true);
-    setSpin(free.length > 1);
     try {
       const ok = await window.FB.changeRotation(snapshot => {
         if (snapshot.rotation?.id !== r.id) return null;
@@ -1258,8 +1301,10 @@ function RotationPanel() {
         notify("تغيّرت القائمة أو بدأت الدورة على جهاز آخر", "warn");
         return;
       }
-      timer.current = setTimeout(() => setSpin(false),
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2400);
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setSpin(true);
+        timer.current = setTimeout(() => setSpin(false), 8000);
+      }
     } catch (error) {
       setSpin(false);
       notify(window.FB.errMsg(error), "warn");
@@ -1285,10 +1330,15 @@ function RotationPanel() {
         h("h2", null, "ترتيب الأدوار"),
         h("p", null, "لكل عضو دور واحد. تُحدَّد مقاعد الأولوية قبل البدء ويُرتَّب باقي المشاركين عشوائياً."),
         h("p", null, "كل سبت 21:00 بتوقيت المغرب، من لم يبلغ 1,500 نقطة يتراجع مرتبة إذا وُجد مؤهّل بعده. يأخذ أول مؤهّل دور الأسبوع.")),
-      spin ? h("div", {className:"turn-stage"}, h(TurnWheel, { spin, members: pendingOrder.map(id => byId.get(id)).filter(Boolean) })) :
+      spin ? h("div", {className:"turn-stage", "aria-hidden":true},
+        h("div",{className:"view-clock"},h("b",null,remaining.length))) :
         active ? h("div", { className: "turn-count" }, h("b", null, remaining.length), "في الانتظار") :
         h(TurnWheel, { members: selected.filter(id => !pins.some(p => p.id === id)).map(id => byId.get(id)) })),
-    spin ? h("p", { role:"status", className:"turn-status" }, busy ? "جارٍ حفظ الترتيب…" : "ترتيب المشاركين…") :
+    spin ? h("div",{className:"turn-show"},
+      h("div",{className:"show-caption",role:"status"},"عرض ترتيب المشاركين"),
+      h("div",{className:"show-first"},h("small",null,"أول الصف"),h("bdi",null,remaining[0]?.name)),
+      h("div",{className:"show-progress"}),
+      h(Btn,{className:"turn-skip",onClick:()=>{clearTimeout(timer.current);setSpin(false);}},"عرض الترتيب الآن")) :
     h(React.Fragment, null,
       last && h("section", { className:"card" }, h("div", { className:"sub" }, "آخر دور · أسبوع ", fmtFull(last.week)),
         h("strong", { className:"t-gold" }, last.member ? last.member.name + " · " + last.member.weid : "لم يتأهل أحد")),
@@ -1309,10 +1359,7 @@ function RotationPanel() {
         h("strong", null, active ? "إدارة الدورة" : "مقاعد الأولوية · اختياري"),
         !active && h("small", { className:"sub" }, "اختر عضواً ورقم دوره ثم اضغط تثبيت. الأولوية تخص الترتيب الأول فقط."),
         available.length > 0 && h("div", { className:"turn-edit" },
-          h("select", { className:"input", id:"turn-member", "aria-label":"العضو", value:candidate, disabled:busy,
-            onChange:e => setCandidate(e.target.value) },
-            h("option", {value:""}, "اختر عضواً"),
-            available.map(m => h("option", {key:m.id,value:m.id}, m.name + " · " + m.weid))),
+          h(TurnMemberPicker, {members:available, value:candidate, onChange:setCandidate, disabled:busy}),
           !active && h("select", { className:"input", id:"turn-place", "aria-label":"رقم الدور", value:place,
             onChange:e => setPlace(e.target.value) }, h("option", {value:""}, "الدور"),
             selected.map((_,i) => h("option", {key:i,value:i+1,disabled:pins.some(p=>p.place===i+1)}, i+1))),
@@ -1334,12 +1381,14 @@ function RotationPanel() {
         !active && invalid && h("small", {role:"alert"}, "راجع المقاعد أو أضف مشاركين لتصحيح أرقام الأدوار.")),
       !active && !allowed ? h(Empty, { icon:"Users", title:"لا توجد دورة جارية" }) :
       h(React.Fragment, null,
-        h(SearchBox, { id:"turn-search", value:query, onChange:setQuery }),
+        h("label", {className:"turn-search-title",htmlFor:"turn-search"},
+          active ? "البحث في صف الانتظار" : "تسجيل المشاركين", h("span",null,visible.length)),
+        h(SearchBox, { id:"turn-search", value:query, onChange:setQuery, placeholder:active ? "ابحث عن الدور بالاسم أو ID" : "ابحث بالاسم أو ID للتسجيل" }),
         !active && h("p", { className:"sub turn-hint" },
           selected.length < 2 ? "اختر مشاركين على الأقل بالاسم أو المعرّف." : "تأكّد من المشاركين قبل البدء. يبقى الترتيب محفوظاً حتى تنتهي الدورة."),
         !active && h("div", { className:"turn-controls" },
           h(Btn, { onClick:toggleAll, disabled:!visible.length }, allVisible ? "إلغاء تحديد الظاهر" : "تحديد الظاهر"),
-          h(Btn, { kind:"gold", className:"turn-start", icon:"RotateCw", disabled:selected.length < 2 || busy || invalid, onClick:start }, "ROLL · ", selected.length)),
+          h(Btn, { kind:"gold", className:"turn-start", icon:"RotateCw", disabled:selected.length < 2 || busy || invalid, onClick:start }, busy ? "…" : "ROLL · ", selected.length)),
         h("div", { className:"turn-list card card-flush" }, visible.length ? visible.map(participant) :
           h(Empty, { icon:"Search", title:"لا نتائج مطابقة" }))),
       r.order?.length > 0 && h("details", { className:"turn-log" },

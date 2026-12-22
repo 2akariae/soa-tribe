@@ -16,10 +16,16 @@
     <section class="view-hero">
       <div class="turn-stage" aria-hidden="true"><div class="view-clock"><b id="count">SOA</b></div></div>
       <h1 id="status" role="status">جارٍ الاتصال…</h1>
+      <div id="presentation" class="turn-show" hidden>
+        <div class="show-caption">عرض ترتيب المشاركين</div>
+        <div class="show-first"><small>أول الصف</small><bdi id="first"></bdi></div>
+        <div class="show-progress"></div>
+      </div>
+      <button type="button" id="play" class="btn btn-ghost" hidden>إعادة العرض</button>
       <p id="week"></p>
     </section>
     <section id="results" hidden>
-      <p class="sub">قد تُحدَّد بعض المقاعد مسبقاً. يتغيّر الترتيب حسب النشاط الأسبوعي.</p>
+      <p class="sub">يجمع النظام بين الأولوية والترتيب العشوائي. يتغيّر دورك حسب نشاطك الأسبوعي.</p>
       <input id="find" class="input" type="search" autocomplete="off" placeholder="ابحث عن دورك بالاسم" aria-label="ابحث عن دورك بالاسم">
       <ol id="names" class="card card-flush"></ol>
       <p id="empty" hidden>لا يوجد اسم مطابق</p>
