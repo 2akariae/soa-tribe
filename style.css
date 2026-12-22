@@ -1251,3 +1251,46 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
   .nav-in .nav-btn:active{transform:none}
   @keyframes icon-lift{0%{transform:scale(.85)}70%{transform:translateY(-2px) scale(1.08)}}
 }
+
+/* Weekly turn schedule */
+.turn-tabs button,.turn-controls,.turn-row,.turn-check,.turn-hub,.turn-count,.turn-intro{display:flex;align-items:center}
+.turn-tabs button{justify-content:center;gap:8px}
+.turn-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.turn-hint{margin:0}
+.turn-intro{gap:16px;padding:20px;border:1px solid #bb9cf14d;border-radius:22px;background:radial-gradient(ellipse at 10% 0%,#51316e88,transparent 65%),linear-gradient(120deg,#1e1d33,#14161f)}
+.turn-copy{flex:1;min-width:0}
+.turn-copy h2,.turn-status{font:600 19px var(--font-display);color:#f4ddad;margin:0}
+.turn-copy p,.turn-info p,.turn-record p{margin:6px 0 0;line-height:1.7;color:#c1becf;font-size:13px}
+.turn-wheel{position:relative;flex:none;width:clamp(112px,31vw,176px);aspect-ratio:1;direction:ltr}
+.turn-wheel svg{display:block;width:100%;height:100%;border:2px solid #ecca91;border-radius:50%;background:#16111b;box-shadow:0 9px 30px #09051288}
+.turn-wheel::after{content:"";position:absolute;top:-4px;left:calc(50% - 8px);border:8px solid transparent;border-top:16px solid #ffe2a2}
+.turn-hub,.turn-count{justify-content:center;flex-direction:column;color:var(--gold-hi)}
+.turn-hub{position:absolute;inset:30%;border-radius:50%;font:700 20px system-ui;background:#181522;border:2px solid #e8cd97}
+.turn-count{width:104px;min-height:100px;border-radius:20px;background:#13101f77;border:1px solid #d7bef52b;font-size:12px}
+.turn-count b{font:700 32px system-ui}
+.turn-status{text-align:center}
+.turn-controls{gap:10px;justify-content:space-between}
+.turn-controls .btn{padding-inline:12px;flex:1;line-height:1.4}
+.turn-start{direction:ltr}
+.turn-list{max-height:52dvh;overflow-y:auto;overscroll-behavior:contain}
+.turn-row{width:100%;gap:12px;text-align:start;min-height:65px;padding:10px 15px}
+.turn-row+.turn-row,.turn-record+.turn-record{border-top:1px solid var(--line)}
+.turn-row .lr-name,.turn-row .lr-sub{display:block}
+.turn-row .lr-sub{text-align:right}
+.turn-index,.turn-check{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:11px;color:var(--gold-hi);background:#edc47712;border:1px solid #edc47733}
+.turn-row:first-child .turn-index,.turn-row[aria-pressed=true] .turn-check{background:var(--gold-hi);color:#1b1524}
+.turn-row[aria-pressed=true],button.turn-row:hover{background:#edc4770d}
+.turn-log{border-block-start:1px solid var(--line)}
+.turn-log summary{cursor:pointer;color:var(--gold-hi);padding:12px 4px;min-height:48px}
+.turn-log li,.turn-record{padding:6px 0;overflow-wrap:anywhere}
+.turn-info .note{margin-top:10px}
+@media(max-width:480px){
+  .turn-intro{flex-direction:column-reverse;text-align:center;padding:16px;gap:10px}
+  .turn-count{flex-direction:row;gap:8px;min-height:40px;width:auto;padding-inline:15px}
+  .turn-count b{font-size:21px}
+  .turn-row{gap:8px;padding-inline:10px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .turn-wheel .spinning{animation:turn-order 2.4s cubic-bezier(.15,.65,.1,1) both}
+  @keyframes turn-order{from{transform:rotate(-1440deg)}to{transform:rotate(0deg)}}
+}

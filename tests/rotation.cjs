@@ -1,0 +1,45 @@
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const code = fs.readFileSync(require.resolve("../app.js"), "utf8");
+const env = {
+  window: {addEventListener() {}}, document: {addEventListener() {}, documentElement: {classList: {add() {}}}},
+  React: {createContext() {}}, setTimeout() {}, crypto: require("node:crypto").webcrypto
+};
+const { shuffleTurns, startRotation, advanceRotation, rotationChange, currentWeekKey } =
+  vm.runInNewContext(code + "\n;({shuffleTurns,startRotation,advanceRotation,rotationChange,currentWeekKey})", env);
+const wk = "2026-12-19", next = "2026-12-26", later = "2027-01-02";
+const localHour = new Intl.DateTimeFormat("en-GB", { timeZone:"Africa/Casablanca", hour:"2-digit", hourCycle:"h23" });
+const cutoff = [19,20,21,22].map(hour => Date.UTC(2026,11,26,hour)).find(t => localHour.format(t)==="21");
+assert.ok(cutoff);
+assert.equal(currentWeekKey(cutoff-1000), wk);
+assert.equal(currentWeekKey(cutoff), next);
+const ids = ["a","b","c","d","e"];
+for (let i=0;i<20;i++) assert.deepEqual(shuffleTurns(ids).sort(), ids);
+const db = { members: ids.map(id => ({id, name:id, weid:id})), activity:{} };
+assert.equal(startRotation(db, ["a","a"], wk, "id"), null);
+assert.equal(startRotation(db, ["a","x"], wk, "id"), null);
+db.rotation = startRotation(db, ids, wk, "id");
+assert.equal(startRotation(db, ids, wk, "second"), null);
+assert.equal(rotationChange(db, {role:"admin",perms:["members"]},db.rotation,"test"), null);
+db.activity[wk]={a:1499,b:0,c:1500,d:1250};
+assert.equal(advanceRotation(db,next),null);
+db.activity[wk].e=1600;
+assert.equal(advanceRotation(db,wk),null);
+const first=advanceRotation(db,next);
+assert.deepEqual([...first.queue], ["a","b","e","d"]);
+assert.equal(first.history[0].member.id,"c");
+assert.deepEqual([...first.history[0].moved].sort(),["a","b","d"]);
+assert.equal(advanceRotation({...db,rotation:first},next),null);
+db.activity[next]={a:1600,b:1500,e:0,d:1500};
+const second=advanceRotation(db,later);
+assert.deepEqual([...second.queue],["b","d","e"]);
+assert.equal(second.history[0].member.id,"a");
+assert.deepEqual([...db.rotation.order],ids);
+db.activity[wk]={a:0,b:0,c:0,d:0,e:0};
+const none=advanceRotation(db,next);
+assert.equal(none.history[0].member,null);
+assert.deepEqual([...none.queue],ids);
+db.members=db.members.slice(1);
+assert.deepEqual([...advanceRotation(db,wk).queue],ids.slice(1));
+console.log("PASS weekly scheduling, cutoff, one-place delays, missing data, permissions and repeated updates");

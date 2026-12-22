@@ -39,7 +39,7 @@ service cloud.firestore {
           ['warnings', 'audit']
           .concat(perm('members')  ? ['members', 'kicks'] : [])
           .concat(perm('activity') ? ['activity', 'donations'] : [])
-          .concat(perm('chests')   ? ['chests'] : [])
+          .concat(perm('chests')   ? ['chests', 'rotation'] : [])
           .concat(perm('steal')    ? ['stealing'] : [])
           .concat(perm('events')   ? ['events', 'attendance'] : [])
         ));

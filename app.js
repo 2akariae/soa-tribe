@@ -183,7 +183,7 @@ async function copyText(text, notify) {
 }
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString("ar-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
 function emptyDb() {
-  return { demo: false, users: [], members: [], activity: {}, donations: {}, stealing: {}, chests: [], warnings: [], events: [], attendance: {}, kicks: [], audit: [] };
+  return { demo: false, users: [], members: [], activity: {}, donations: {}, stealing: {}, chests: [], rotation: {}, warnings: [], events: [], attendance: {}, kicks: [], audit: [] };
 }
 function demoData() {
   const t = todayKey(), w = currentWeekKey(), pw = addDays(w, -7);
@@ -1019,7 +1019,210 @@ function Stealing() {
       h(Btn, { className: "btn-sm", icon: "Copy", onClick: () => copyText(`إجمالي سرقات أسبوع ${fmtShort(wk)}: ${total}\nالإجمالي الكلي للقبيلة: ${allTotal}`, notify) }, "نسخ الملخص"))),
     !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن السرقات لتعديل الأعداد.") : null, edit ? h("details", { className: "reset-tools" }, h("summary", null, h(Icon, { n: "RotateCcw", size: 16 }), "خيارات التصفير", h(Icon, { n: "ChevronDown", size: 16 })), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير هذا الأسبوع", onConfirm: resetWeek }), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير الكل", onConfirm: resetAll })) : null, h(SearchBox, { id: "steal-search", value: q, onChange: setQ }), members.length === 0 ? h(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) : h("div", { className: "card card-flush divide" }, shown.map((m) => h("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, m.name), h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? h("div", { className: "stepper" }, h("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))) }, h(Icon, { n: "Minus", size: 18 })), h("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), h("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))) }, h(Icon, { n: "Plus", size: 18 }))) : h("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? h(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, h("div", { className: "form" }, h("div", { className: "note" }, h(Icon, { n: "Info", size: 20 }), h("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? h("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : h("div", { className: "card card-flush divide" }, periods.map((p) => h("div", { key: p.k, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, p.label), p.legacy ? h("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), h("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), h("div", { className: "row", style: { justifyContent: "space-between" } }, h("span", { className: "sub" }, "المجموع الكلي"), h("strong", { className: "mono" }, nf(stealAll(db)))))) : null);
 }
+// Free opt-in turn schedule. Only the initial order is shuffled.
+const ROTATION_TARGET = 1500;
+function shuffleTurns(ids) {
+  const order = ids.slice();
+  const random = new Uint32Array(1);
+  for (let size = order.length; size > 1; size--) {
+    const limit = Math.floor(2 ** 32 / size) * size;
+    do { crypto.getRandomValues(random); } while (random[0] >= limit);
+    const j = random[0] % size;
+    [order[size - 1], order[j]] = [order[j], order[size - 1]];
+  }
+  return order;
+}
+function startRotation(db, order, week, id) {
+  const old = db.rotation || {};
+  const known = new Set(db.members.map(m => m.id));
+  if (old.queue?.length || order.length < 2 || new Set(order).size !== order.length ||
+      order.some(mid => !known.has(mid))) return null;
+  return { id, start: week, week, order, queue: order, history: old.history || [] };
+}
+function turnPoints(db, week, id) {
+  const value = db.activity?.[week]?.[id];
+  if (value == null || value === "") return null;
+  return Number.isFinite(Number(value)) ? Number(value) : null;
+}
+function advanceRotation(db, current) {
+  const prior = db.rotation;
+  if (!prior?.queue?.length) return null;
+  const members = new Map(db.members.map(m => [m.id, m]));
+  const queue = prior.queue.filter(id => members.has(id));
+  const history = [...prior.history];
+  let week = prior.week;
+  while (queue.length && week < current) {
+    const points = id => turnPoints(db, week, id);
+    if (queue.some(id => points(id) === null)) break;
+    // Walk backwards so a run of missed targets moves down by one place each.
+    const moved = [];
+    for (let i = queue.length - 2; i >= 0; i--) {
+      if (points(queue[i]) < ROTATION_TARGET && points(queue[i+1]) >= ROTATION_TARGET) {
+        moved.push(queue[i]);
+        [queue[i], queue[i+1]] = [queue[i+1], queue[i]];
+      }
+    }
+    const first = points(queue[0]) >= ROTATION_TARGET ? members.get(queue.shift()) : null;
+    history.unshift({ week, cycle: prior.id, moved, member: first ?
+      { id: first.id, name: first.name, weid: first.weid, points: points(first.id) } : null });
+    week = addDays(week, 7);
+  }
+  if (week === prior.week && queue.length === prior.queue.length) return null;
+  return { ...prior, week, queue, history: history.slice(0, 104) };
+}
+function rotationChange(db, me, rotation, text) {
+  if (!rotation || !can.chests(me)) return null;
+  const entry = { id: uid(), ts: Date.now(), by: me.name, role: me.role, text };
+  return { rotation, audit: [entry, ...(db.audit || [])].slice(0, 300) };
+}
+function useRotationSync(db, me, online, notify) {
+  const pending = useRef(false);
+  const current = currentWeekKey();
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!online || pending.current || !can.chests(me) || !advanceRotation(db, current)) return;
+    pending.current = true;
+    window.FB.changeRotation(snapshot => rotationChange(snapshot, me,
+      advanceRotation(snapshot, current), "تحديث ترتيب الأدوار حسب النشاط الأسبوعي"))
+      .catch(error => {
+        notify(window.FB.errMsg(error), "warn");
+        setTimeout(() => setRetry(v => v + 1), 60000);
+      }).finally(() => { pending.current = false; });
+  }, [db, me, online, current, retry]);
+}
+
+function TurnWheel({ members, spin }) {
+  const count = members.length;
+  const sections = Math.max(2, count);
+  const step = 360 / sections;
+  const slice = "M100 100 L100 4 A96 96 0 0 1 " +
+    (100 + 96 * Math.sin(step * Math.PI / 180)) + " " + (100 - 96 * Math.cos(step * Math.PI / 180)) + " Z";
+  return h("div", { className: "turn-wheel", "aria-hidden": true },
+    h("svg", { viewBox: "0 0 200 200", className: spin ? "spinning" : "" },
+      Array.from({ length: sections }, (_, i) => h("g", { key: i, transform: "rotate(" + (step * i) + " 100 100)" },
+        h("path", { d: slice, transform: "rotate(" + (-step / 2) + " 100 100)",
+          fill: ["#604293","#315571","#9b7342","#343254"][i % 4], stroke: "#171321", strokeWidth: .8 }),
+        count <= 18 && members[i] && h("text", { x:100, y:31, textAnchor:"middle", fill:"#fff", fontSize:13 },
+          initial(members[i].name))))),
+    h("span", { className: "turn-hub" }, count));
+}
+
+function RotationPanel() {
+  const { db, me, notify } = useApp();
+  const [picked, setPicked] = useState([]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [spin, setSpin] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState([]);
+  const timer = useRef(null);
+  const panel = useRef(null);
+  const r = db.rotation || {};
+  const active = !!r.queue?.length;
+  const allowed = can.chests(me);
+  const byId = new Map(db.members.map(m => [m.id, m]));
+  const remaining = (r.queue || []).map(id => byId.get(id)).filter(Boolean);
+  const selected = picked.filter(id => byId.has(id));
+  const visible = (active ? remaining : db.members).filter(m => matchQ(m, query));
+  const allVisible = visible.length > 0 && visible.every(m => selected.includes(m.id));
+  const missing = remaining.filter(m => turnPoints(db, r.week, m.id) === null);
+  const overdue = active && r.week < currentWeekKey();
+  const history = r.history || [];
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (spin) panel.current.scrollIntoView({ block: "start" });
+  }, [spin]);
+  useEffect(() => { setQuery(""); setPicked([]); }, [r.id, active]);
+  const toggleAll = () => {
+    const ids = new Set(visible.map(m => m.id));
+    setPicked(allVisible ? selected.filter(id => !ids.has(id)) : [...new Set([...selected, ...ids])]);
+  };
+  const start = async () => {
+    if (!allowed || active || busy || spin || selected.length < 2) return;
+    const order = shuffleTurns(selected);
+    const cycle = uid();
+    setPendingOrder(order);
+    setBusy(true);
+    setSpin(true);
+    try {
+      const ok = await window.FB.changeRotation(snapshot => {
+        if (snapshot.rotation?.id !== r.id) return null;
+        return rotationChange(snapshot, me, startRotation(snapshot, order, currentWeekKey(), cycle),
+          "بدء دورة جديدة بترتيب عشوائي · " + order.length + " مشارك");
+      });
+      if (!ok) {
+        setSpin(false);
+        notify("تغيّرت القائمة أو بدأت الدورة على جهاز آخر", "warn");
+        return;
+      }
+      timer.current = setTimeout(() => setSpin(false),
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2400);
+    } catch (error) {
+      setSpin(false);
+      notify(window.FB.errMsg(error), "warn");
+    } finally { setBusy(false); }
+  };
+  const participant = m => {
+    const checked = selected.includes(m.id);
+    const pts = turnPoints(db, r.week, m.id);
+    const props = active ? {} : { type: "button", "aria-pressed": checked,
+      onClick: () => setPicked(checked ? selected.filter(id => id !== m.id) : [...selected, m.id]) };
+    return h(active ? "div" : "button", { ...props, key: m.id, className: "turn-row" },
+      active ? h("b", { className: "turn-index" }, remaining.indexOf(m)+1) :
+        h("span", { className: "turn-check" }, checked && h(Icon, { n:"Check", size:16 })),
+      h("span", { className: "lr-main" }, h("bdi", { className: "lr-name" }, m.name),
+        h("span", { className: "lr-sub mono" }, m.weid)),
+      active && h("span", { className: pts === null ? "sub" : pts >= ROTATION_TARGET ? "t-ok" : "t-gold" },
+        pts === null ? "غير مسجّل" : nf(pts) + " / 1,500"));
+  };
+  const last = history[0];
+  return h("div", { className: "turn-panel", ref: panel },
+    h("section", { className: "turn-intro" },
+      h("div", { className:"turn-copy" },
+        h("h2", null, "ترتيب الأدوار"),
+        h("p", null, "مشاركة مجانية وترتيب عشوائي مرة واحدة لكل دورة. لكل عضو دور واحد."),
+        h("p", null, "كل سبت 21:00 بتوقيت المغرب، من لم يبلغ 1,500 نقطة يتراجع مرتبة إذا وُجد مؤهّل بعده. يأخذ أول مؤهّل دور الأسبوع.")),
+      spin ? h(TurnWheel, { spin, members: pendingOrder.map(id => byId.get(id)).filter(Boolean) }) :
+        active ? h("div", { className: "turn-count" }, h("b", null, remaining.length), "في الانتظار") :
+        h(TurnWheel, { members: selected.map(id => byId.get(id)) })),
+    spin ? h("p", { role:"status", className:"turn-status" }, busy ? "جارٍ حفظ الترتيب…" : "ترتيب المشاركين…") :
+    h(React.Fragment, null,
+      last && h("section", { className:"card" }, h("div", { className:"sub" }, "آخر دور · أسبوع ", fmtFull(last.week)),
+        h("strong", { className:"t-gold" }, last.member ? last.member.name + " · " + last.member.weid : "لم يتأهل أحد")),
+      active && h("div", { className:"turn-info" },
+        h("h3", { className:"h-sec" }, "أسبوع ", fmtShort(r.week), " – ", fmtShort(addDays(r.week, 7))),
+        h("p", { className:"sub" }, "الأول في الترتيب الحالي · ", remaining[0]?.name || "—", " · ", remaining[0]?.weid),
+        overdue && h("div", { className:"note" }, missing.length ?
+          "في انتظار تسجيل نشاط " + missing.length + " من المشاركين. سجّل 0 لمن لم ينشط." : "بانتظار مزامنة مسؤول الصناديق")),
+      !active && !allowed ? h(Empty, { icon:"Users", title:"لا توجد دورة جارية" }) :
+      h(React.Fragment, null,
+        h(SearchBox, { id:"turn-search", value:query, onChange:setQuery }),
+        !active && h("p", { className:"sub turn-hint" },
+          selected.length < 2 ? "اختر مشاركين على الأقل بالاسم أو المعرّف." : "تأكّد من المشاركين قبل البدء. يبقى الترتيب محفوظاً حتى تنتهي الدورة."),
+        !active && h("div", { className:"turn-controls" },
+          h(Btn, { onClick:toggleAll, disabled:!visible.length }, allVisible ? "إلغاء تحديد الظاهر" : "تحديد الظاهر"),
+          h(Btn, { kind:"gold", className:"turn-start", icon:"RotateCw", disabled:selected.length < 2 || busy, onClick:start }, "ROLL · ", selected.length)),
+        h("div", { className:"turn-list card card-flush" }, visible.length ? visible.map(participant) :
+          h(Empty, { icon:"Search", title:"لا نتائج مطابقة" }))),
+      r.order?.length > 0 && h("details", { className:"turn-log" },
+        h("summary", null, "الترتيب الأصلي · ", fmtFull(r.start)),
+        h("ol", null, r.order.map(id => h("li", { key:id }, byId.get(id)?.name || "عضو سابق", " · ", byId.get(id)?.weid)))),
+      history.length > 0 && h("details", { className:"turn-log" }, h("summary", null, "سجل الأدوار"),
+        history.map(e => h("div", { key:e.week, className:"turn-record" },
+          h("strong", null, fmtFull(e.week), " · ", e.member ? e.member.name + " · " + e.member.weid : "لا أحد"),
+          e.moved.length > 0 && h("p", { className:"sub" }, "تأخر بمركز واحد: ", e.moved.map(id => byId.get(id)?.name || "عضو سابق").join("، ")))))));
+}
+
 function Chests() {
+  const [turns, setTurns] = useState(false);
+  return h(React.Fragment, null,
+    h("div", { className: "seg turn-tabs", role:"group", "aria-label":"الصناديق والأدوار" },
+      h("button", { type:"button", className: turns ? "" : "on", "aria-pressed":!turns, onClick:() => setTurns(false) },
+        h(Icon, { n:"Package", size:18 }), "الصناديق"),
+      h("button", { type:"button", className: turns ? "on" : "", "aria-pressed":turns, onClick:() => setTurns(true) },
+        h(Icon, { n:"RotateCw", size:18 }), "الأدوار · ROLL")),
+    turns ? h(RotationPanel) : h(ChestRecords));
+}
+function ChestRecords() {
   const { db, me, mutate, notify } = useApp();
   const edit = can.chests(me);
   const t = todayKey(), cw = currentWeekKey();
@@ -1384,7 +1587,7 @@ function Audit() {
   } }), /* @__PURE__ */ React.createElement("div", { className: "chips", style: { display: "flex", gap: 8, overflowX: "auto", paddingBlock: 2 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: `chip ${who === "all" ? "on" : ""}`, onClick: () => setWho("all") }, "\u0627\u0644\u0643\u0644"), names.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n, className: `chip ${who === n ? "on" : ""}`, onClick: () => setWho(n) }, n))), /* @__PURE__ */ React.createElement("div", { className: "sub" }, list.length, " \u0645\u0646 ", db.audit.length, " \u0639\u0645\u0644\u064A\u0629"), list.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "\u0644\u0627 \u0646\u062A\u0627\u0626\u062C" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, list.slice(0, lim).map((a) => /* @__PURE__ */ React.createElement("div", { key: a.id, className: "list-row", style: { alignItems: "flex-start" } }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico", style: { width: 36, height: 36 } }, /* @__PURE__ */ React.createElement(Icon, { n: R(a.role).icon, size: 17 })), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14 } }, a.text), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, a.by, " \xB7 ", fmtTs(a.ts)))))), list.length > lim ? /* @__PURE__ */ React.createElement(Btn, { className: "btn-block", onClick: () => setLim(lim + 60) }, "\u0639\u0631\u0636 \u0627\u0644\u0645\u0632\u064A\u062F") : null);
 }
 const BACKUP_ARR = ["members", "warnings", "events", "kicks", "chests", "audit"];
-const BACKUP_OBJ = ["activity", "donations", "stealing", "attendance"];
+const BACKUP_OBJ = ["activity", "donations", "stealing", "attendance", "rotation"];
 function Backup() {
   const { db, mutate, notify } = useApp();
   const [pending, setPending] = useState(null);
@@ -1544,7 +1747,7 @@ const TITLES = {
   report: "تقرير الأسبوع",
   backup: "نسخة احتياطية"
 };
-const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "chests", "warnings", "events", "attendance", "kicks", "audit"];
+const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "chests", "rotation", "warnings", "events", "attendance", "kicks", "audit"];
 function Centered({ children }) {
   return /* @__PURE__ */ React.createElement("div", { style: { minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center", color: "var(--muted)" } }, children);
 }
@@ -1635,6 +1838,7 @@ function App() {
     returnScroll.current = 0;
   }, [tab, sub]);
   const notify = (text, kind = "ok") => setToast({ text, kind, k: Math.random() });
+  useRotationSync(db, me, online && ready.data && ready.users, notify);
   const mutate = (fn, log, actor) => {
     const prev = dbRef.current;
     const n = JSON.parse(JSON.stringify(prev));

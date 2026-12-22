@@ -2,7 +2,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -86,6 +86,16 @@ const FB = {
     return onSnapshot(collection(fs, "users"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), err);
   },
   save(patch) { return updateDoc(DB_DOC, patch); },
+  // Concurrent starts and week transitions must use the latest shared queue.
+  changeRotation(change) {
+    return runTransaction(fs, async tx => {
+      const snapshot = await tx.get(DB_DOC);
+      const patch = change(snapshot.data());
+      if (!patch) return false;
+      tx.update(DB_DOC, { rotation: patch.rotation, audit: patch.audit });
+      return true;
+    });
+  },
 
   // leader: ncreer / n3dl compte
   async saveUser(e) {

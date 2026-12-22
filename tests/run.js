@@ -96,6 +96,19 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await p.inputValue('#st-a1') === '8', 'week navigation restores draft');
   await p.click('.savebar .btn-gold');
   ok(await p.evaluate(() => Object.values(window.__data().stealing).some(row => row.a1 === 8)), 'weekly save');
+  await p.locator('.nav-btn').nth(2).click();
+  await p.click('.turn-tabs button:last-child');
+  await p.fill('#turn-search', 'Ahmed');
+  await p.click('.turn-row');
+  ok(await p.locator('.turn-start').isDisabled(), 'need two participants');
+  await p.fill('#turn-search', 'Aya');
+  await p.click('.turn-row');
+  await p.click('.turn-start');
+  await p.waitForSelector('.turn-index');
+  ok(await p.evaluate(() => window.__data().rotation.order.slice().sort().join() === 'a1,a2'), 'only selected members have turns');
+  ok(await p.locator('.turn-start').count() === 0, 'running schedule cannot be redrawn');
+  await p.click('.turn-tabs button:first-child');
+  ok(await p.locator('.daynav').count() === 1, 'existing chest records still accessible');
   for (const width of [320, 390, 1280]) {
     await p.setViewportSize({width, height:800});
     for (const tab of [0,1,2,3,4]) {
