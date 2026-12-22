@@ -1,20 +1,83 @@
 const { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
-const LUC = window.LucideReact || window.lucideReact || {};
+/* SVG geometry from Lucide 0.263.1.
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/
+const ICONS = {
+  Activity: [["path",{"d":"M22 12h-4l-3 9L9 3l-3 9H2"}]],
+  AlertTriangle: [["path",{"d":"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"}],["path",{"d":"M12 9v4"}],["path",{"d":"M12 17h.01"}]],
+  ArrowRight: [["path",{"d":"M5 12h14"}],["path",{"d":"m12 5 7 7-7 7"}]],
+  ArrowUpDown: [["path",{"d":"m21 16-4 4-4-4"}],["path",{"d":"M17 20V4"}],["path",{"d":"m3 8 4-4 4 4"}],["path",{"d":"M7 4v16"}]],
+  Ban: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m4.9 4.9 14.2 14.2"}]],
+  CalendarDays: [["rect",{"width":"18","height":"18","x":"3","y":"4","rx":"2","ry":"2"}],["line",{"x1":"16","x2":"16","y1":"2","y2":"6"}],["line",{"x1":"8","x2":"8","y1":"2","y2":"6"}],["line",{"x1":"3","x2":"21","y1":"10","y2":"10"}],["path",{"d":"M8 14h.01"}],["path",{"d":"M12 14h.01"}],["path",{"d":"M16 14h.01"}],["path",{"d":"M8 18h.01"}],["path",{"d":"M12 18h.01"}],["path",{"d":"M16 18h.01"}]],
+  Check: [["polyline",{"points":"20 6 9 17 4 12"}]],
+  CheckCircle2: [["path",{"d":"M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"}],["path",{"d":"m9 12 2 2 4-4"}]],
+  ChevronDown: [["path",{"d":"m6 9 6 6 6-6"}]],
+  ChevronLeft: [["path",{"d":"m15 18-6-6 6-6"}]],
+  ChevronRight: [["path",{"d":"m9 18 6-6-6-6"}]],
+  Clock: [["circle",{"cx":"12","cy":"12","r":"10"}],["polyline",{"points":"12 6 12 12 16 14"}]],
+  Copy: [["rect",{"width":"14","height":"14","x":"8","y":"8","rx":"2","ry":"2"}],["path",{"d":"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"}]],
+  Crown: [["path",{"d":"m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"}]],
+  Download: [["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"7 10 12 15 17 10"}],["line",{"x1":"12","x2":"12","y1":"15","y2":"3"}]],
+  Eye: [["path",{"d":"M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
+  EyeOff: [["path",{"d":"M9.88 9.88a3 3 0 1 0 4.24 4.24"}],["path",{"d":"M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"}],["path",{"d":"M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"}],["line",{"x1":"2","x2":"22","y1":"2","y2":"22"}]],
+  Gem: [["path",{"d":"M6 3h12l4 6-10 13L2 9Z"}],["path",{"d":"M11 3 8 9l4 13 4-13-3-6"}],["path",{"d":"M2 9h20"}]],
+  Gift: [["polyline",{"points":"20 12 20 22 4 22 4 12"}],["rect",{"width":"20","height":"5","x":"2","y":"7"}],["line",{"x1":"12","x2":"12","y1":"22","y2":"7"}],["path",{"d":"M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"}],["path",{"d":"M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"}]],
+  HelpCircle: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"}],["path",{"d":"M12 17h.01"}]],
+  Info: [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 16v-4"}],["path",{"d":"M12 8h.01"}]],
+  KeyRound: [["path",{"d":"M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"}],["circle",{"cx":"16.5","cy":"7.5","r":".5"}]],
+  LayoutGrid: [["rect",{"width":"7","height":"7","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"14","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"14","y":"14","rx":"1"}],["rect",{"width":"7","height":"7","x":"3","y":"14","rx":"1"}]],
+  List: [["line",{"x1":"8","x2":"21","y1":"6","y2":"6"}],["line",{"x1":"8","x2":"21","y1":"12","y2":"12"}],["line",{"x1":"8","x2":"21","y1":"18","y2":"18"}],["line",{"x1":"3","x2":"3.01","y1":"6","y2":"6"}],["line",{"x1":"3","x2":"3.01","y1":"12","y2":"12"}],["line",{"x1":"3","x2":"3.01","y1":"18","y2":"18"}]],
+  Lock: [["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 10 0v4"}]],
+  LogIn: [["path",{"d":"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"}],["polyline",{"points":"10 17 15 12 10 7"}],["line",{"x1":"15","x2":"3","y1":"12","y2":"12"}]],
+  LogOut: [["path",{"d":"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"}],["polyline",{"points":"16 17 21 12 16 7"}],["line",{"x1":"21","x2":"9","y1":"12","y2":"12"}]],
+  Minus: [["path",{"d":"M5 12h14"}]],
+  MoreHorizontal: [["circle",{"cx":"12","cy":"12","r":"1"}],["circle",{"cx":"19","cy":"12","r":"1"}],["circle",{"cx":"5","cy":"12","r":"1"}]],
+  Package: [["path",{"d":"M16.5 9.4 7.55 4.24"}],["path",{"d":"M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"}],["polyline",{"points":"3.29 7 12 12 20.71 7"}],["line",{"x1":"12","x2":"12","y1":"22","y2":"12"}]],
+  Pencil: [["path",{"d":"M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"}],["path",{"d":"m15 5 4 4"}]],
+  Plus: [["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
+  RotateCcw: [["path",{"d":"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{"d":"M3 3v5h5"}]],
+  RotateCw: [["path",{"d":"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}]],
+  Save: [["path",{"d":"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"}],["polyline",{"points":"17 21 17 13 7 13 7 21"}],["polyline",{"points":"7 3 7 8 15 8"}]],
+  ScrollText: [["path",{"d":"M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"}],["path",{"d":"M19 17V5a2 2 0 0 0-2-2H4"}],["path",{"d":"M15 8h-5"}],["path",{"d":"M15 12h-5"}]],
+  Search: [["circle",{"cx":"11","cy":"11","r":"8"}],["path",{"d":"m21 21-4.3-4.3"}]],
+  Share2: [["circle",{"cx":"18","cy":"5","r":"3"}],["circle",{"cx":"6","cy":"12","r":"3"}],["circle",{"cx":"18","cy":"19","r":"3"}],["line",{"x1":"8.59","x2":"15.42","y1":"13.51","y2":"17.49"}],["line",{"x1":"15.41","x2":"8.59","y1":"6.51","y2":"10.49"}]],
+  Shield: [["path",{"d":"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"}]],
+  ShieldAlert: [["path",{"d":"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"}],["path",{"d":"M12 8v4"}],["path",{"d":"M12 16h.01"}]],
+  ShieldCheck: [["path",{"d":"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"}],["path",{"d":"m9 12 2 2 4-4"}]],
+  Skull: [["circle",{"cx":"9","cy":"12","r":"1"}],["circle",{"cx":"15","cy":"12","r":"1"}],["path",{"d":"M8 20v2h8v-2"}],["path",{"d":"m12.5 17-.5-1-.5 1h1z"}],["path",{"d":"M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"}]],
+  Swords: [["polyline",{"points":"14.5 17.5 3 6 3 3 6 3 17.5 14.5"}],["line",{"x1":"13","x2":"19","y1":"19","y2":"13"}],["line",{"x1":"16","x2":"20","y1":"16","y2":"20"}],["line",{"x1":"19","x2":"21","y1":"21","y2":"19"}],["polyline",{"points":"14.5 6.5 18 3 21 3 21 6 17.5 9.5"}],["line",{"x1":"5","x2":"9","y1":"14","y2":"18"}],["line",{"x1":"7","x2":"4","y1":"17","y2":"20"}],["line",{"x1":"3","x2":"5","y1":"19","y2":"21"}]],
+  Trash2: [["path",{"d":"M3 6h18"}],["path",{"d":"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"}],["path",{"d":"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"}],["line",{"x1":"10","x2":"10","y1":"11","y2":"17"}],["line",{"x1":"14","x2":"14","y1":"11","y2":"17"}]],
+  Trophy: [["path",{"d":"M6 9H4.5a2.5 2.5 0 0 1 0-5H6"}],["path",{"d":"M18 9h1.5a2.5 2.5 0 0 0 0-5H18"}],["path",{"d":"M4 22h16"}],["path",{"d":"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"}],["path",{"d":"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"}],["path",{"d":"M18 2H6v7a6 6 0 0 0 12 0V2Z"}]],
+  Upload: [["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"17 8 12 3 7 8"}],["line",{"x1":"12","x2":"12","y1":"3","y2":"15"}]],
+  UserCheck: [["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["polyline",{"points":"16 11 18 13 22 9"}]],
+  UserMinus: [["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["line",{"x1":"22","x2":"16","y1":"11","y2":"11"}]],
+  UserPlus: [["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["line",{"x1":"19","x2":"19","y1":"8","y2":"14"}],["line",{"x1":"22","x2":"16","y1":"11","y2":"11"}]],
+  UserX: [["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["line",{"x1":"17","x2":"22","y1":"8","y2":"13"}],["line",{"x1":"22","x2":"17","y1":"8","y2":"13"}]],
+  Users: [["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["circle",{"cx":"9","cy":"7","r":"4"}],["path",{"d":"M22 21v-2a4 4 0 0 0-3-3.87"}],["path",{"d":"M16 3.13a4 4 0 0 1 0 7.75"}]],
+  X: [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]]
+};
+const h = React.createElement;
 function Icon({ n, size = 20, sw = 1.8, className = "" }) {
-  const C = LUC[n];
-  if (!C) {
-    const h = React.createElement;
-    const navFallbacks = {
-      Users: [h("circle", { key: "a", cx: 9, cy: 8, r: 3 }), h("path", { key: "b", d: "M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1" }), h("path", { key: "c", d: "M16 5.5a3 3 0 0 1 0 5.8M18 14a4 4 0 0 1 3 4v2" })],
-      Swords: [h("path", { key: "a", d: "m14.5 17.5 3 3L23 15l-3-3M3 3l8.5 8.5M14 4l6-1-1 6M3 21l6-6m2-2-4 4m8-8 4-4" }), h("path", { key: "b", d: "m8 5 3-3m8 17 3 3" })],
-      Package: [h("path", { key: "a", d: "m12 3 9 5-9 5-9-5 9-5Z" }), h("path", { key: "b", d: "M3 8v9l9 5 9-5V8M12 13v9m-4-16 9 5" })],
-      Activity: [h("path", { key: "a", d: "M3 12h4l3-8 4 16 3-8h4" })],
-      MoreHorizontal: [h("circle", { key: "a", cx: 5, cy: 12, r: 1 }), h("circle", { key: "b", cx: 12, cy: 12, r: 1 }), h("circle", { key: "c", cx: 19, cy: 12, r: 1 })]
-    };
-    if (navFallbacks[n]) return h("svg", { className, width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false" }, navFallbacks[n]);
-    return h("span", { className, style: { display: "inline-block", width: size, height: size } });
-  }
-  return /* @__PURE__ */ React.createElement(C, { size, strokeWidth: sw, className, "aria-hidden": "true" });
+  const shapes = ICONS[n] || ICONS.HelpCircle;
+  return h("svg", {
+    className: "soa-icon " + className, width: size, height: size, "data-icon": n,
+    viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw,
+    strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false
+  }, shapes.map(([tag, props], key) => h(tag, { ...props, key })));
 }
 // L-logo: logo-emblem.webp (shaffaf, bla background). Ila bddlti l-logo 3awd nfs smiya. Fallback: logo.jpeg
 function Logo({ size = 120 }) {
@@ -22,32 +85,6 @@ function Logo({ size = 120 }) {
     src: "logo-emblem.webp", alt: "", decoding: "async", draggable: false,
     onError: (e) => { e.currentTarget.onerror = null; e.currentTarget.src = "logo.jpeg"; }
   }));
-}
-// count-up dyal l-arqam: kat-bda mn ba3d ma tkhtfi splash
-function CountUp({ value, ms = 1000, fmt }) {
-  const f = fmt || ((n) => Number(n || 0).toLocaleString("en"));
-  const [v, setV] = useState(0);
-  const from = useRef(0);
-  useEffect(() => {
-    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (reduce) { from.current = value; setV(value); return; }
-    let raf, wait;
-    const run = () => {
-      const a = from.current, t0 = performance.now();
-      const step = (t) => {
-        const k = Math.min(1, (t - t0) / ms);
-        setV(Math.round(a + (value - a) * (1 - Math.pow(1 - k, 4))));
-        if (k < 1) raf = requestAnimationFrame(step); else from.current = value;
-      };
-      raf = requestAnimationFrame(step);
-    };
-    const root = document.documentElement;
-    if (root.classList.contains("booting")) {
-      wait = setInterval(() => { if (!root.classList.contains("booting")) { clearInterval(wait); run(); } }, 80);
-    } else run();
-    return () => { clearInterval(wait); cancelAnimationFrame(raf); };
-  }, [value]);
-  return f(v);
 }
 const THRESHOLD = 900;
 const MIN_PW = 6;
@@ -127,7 +164,7 @@ const nf = (n) => Number(n || 0).toLocaleString("en");
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const norm = (s) => String(s == null ? "" : s).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).trim();
 const digitsOnly = (s) => norm(s).replace(/[^\d]/g, "");
-const initial = (name) => [...String(name || "؟")][0];
+const initial = name => (String(name || "").match(/[\p{L}\p{N}]/u)?.[0] || [...String(name || "؟")][0]).toUpperCase();
 const searchKey = value => norm(value).normalize("NFKC").toLowerCase()
   .replace(/[\s\u0640\u064b-\u065f]/g, "").replace(/[أإآ]/g, "ا");
 const matchQ = (m, q) => {
@@ -325,7 +362,7 @@ function Sheet({ title, onClose, children, back }) {
     downOnBackdrop.current = e.target === e.currentTarget;
   }, onClick: (e) => {
     if (e.target === e.currentTarget && downOnBackdrop.current) onClose();
-  } }, /* @__PURE__ */ React.createElement("div", { className: "sheet", ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "sheet-grab" }), /* @__PURE__ */ React.createElement("div", { className: "sheet-head" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn bordered sheet-back", onClick: back || onClose, "aria-label": "\u0631\u062C\u0648\u0639" }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })), /* @__PURE__ */ React.createElement("h2", { className: "sheet-title" }, title), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", onClick: onClose, "aria-label": "\u0625\u063A\u0644\u0627\u0642" }, /* @__PURE__ */ React.createElement(Icon, { n: "X" }))), /* @__PURE__ */ React.createElement("div", { className: "sheet-body" }, children)));
+  } }, h("div", { className: "sheet", ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (e) => e.stopPropagation() }, h("div", { className: "sheet-grab" }), h("div", { className: "sheet-head" }, h("button", { type: "button", className: "icon-btn back-action sheet-back", onClick: back || onClose, "aria-label": "\u0631\u062C\u0648\u0639" }, h(Icon, { n: "ArrowRight", size: 23, sw: 2.2 })), h("h2", { className: "sheet-title" }, title), h("button", { type: "button", className: "icon-btn close-action", onClick: onClose, "aria-label": "\u0625\u063A\u0644\u0627\u0642" }, h(Icon, { n: "X" }))), h("div", { className: "sheet-body" }, children)));
 }
 const PERMS = [
   { k: "members", label: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062A\u0639\u062F\u064A\u0644 \u0648\u0637\u0631\u062F \u0627\u0644\u0623\u0639\u0636\u0627\u0621", icon: "UserPlus" },
@@ -394,16 +431,34 @@ function SaveBar({ count, onSave, onCancel, label }) {
   if (!count) return null;
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "savebar-spacer", "aria-hidden": "true" }), /* @__PURE__ */ React.createElement("div", { className: "savebar-wrap gutter" }, /* @__PURE__ */ React.createElement("div", { className: "savebar col" }, /* @__PURE__ */ React.createElement("div", { className: "grow" }, count, " ", count === 1 ? "تعديل غير محفوظ" : "تعديلات غير محفوظة"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", onClick: onCancel }, "تراجع"), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", className: "btn-sm", icon: "Check", onClick: onSave }, label))));
 }
-function useDraft(src, key) {
-  const [d, setD] = useState({});
-  useEffect(() => {
-    setD({});
-  }, [key]);
+function useDraft(src, key, section) {
+  const { drafts, db } = useApp();
+  const cacheKey = section && section + ":" + key;
+  const [local, setLocal] = useState({});
   const base = (id) => src[id] === void 0 ? "" : String(src[id]);
+  // Only resume weekly edits if the saved values still match what the editor saw.
+  const d = cacheKey ? {} : local;
+  if (cacheKey) {
+    const saved = drafts.current.get(cacheKey);
+    if (saved) for (const { id } of db.members) {
+      if (saved[id] && saved[id].base === base(id)) d[id] = saved[id].value;
+    }
+  }
   const val = (id) => d[id] !== void 0 ? d[id] : base(id);
-  const set = (id, v) => setD((p) => ({ ...p, [id]: v }));
+  const set = (id, v) => {
+    if (!cacheKey) return setLocal(p => ({ ...p, [id]: v }));
+    const saved = drafts.current.get(cacheKey) || {};
+    if (v === base(id)) delete saved[id];
+    else saved[id] = { base: base(id), value: v };
+    drafts.current.set(cacheKey, saved);
+    setLocal({});
+  };
+  const reset = () => {
+    if (cacheKey) drafts.current.delete(cacheKey);
+    setLocal({});
+  };
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
-  return { d, val, set, dirty, reset: () => setD({}) };
+  return { d, val, set, dirty, reset };
 }
 // Splash cinematic: tornado -> collapse -> flash -> logo reveal -> wordmark -> open. Awqat b ms (7ewlha hna).
 // مظهر الدخول: عدّل هذه الأرقام فقط. intensity = كثافة الدخان والإضاءة، grain = حبيبات الفيلم، push = اقتراب الكاميرا
@@ -744,14 +799,78 @@ function MemberSheet({ id, onClose }) {
   if (mode === "warn") return /* @__PURE__ */ React.createElement(Sheet, { title: "إصدار إنذار", onClose: () => setMode("view") }, /* @__PURE__ */ React.createElement(WarnForm, { member: m, onDone: () => setMode("view") }));
   if (mode === "edit") return /* @__PURE__ */ React.createElement(Sheet, { title: "تعديل العضو", onClose: () => setMode("view") }, /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement(Field, { label: "الاسم" }, /* @__PURE__ */ React.createElement("input", { id: "edit-name", className: "input", maxLength: 40, disabled: isL, value: form.name, onChange: (e) => setForm({ ...form, name: e.target.value }) })), /* @__PURE__ */ React.createElement(Field, { label: "معرّف WePlay" }, /* @__PURE__ */ React.createElement("input", { id: "edit-weid", className: "input mono", maxLength: 24, disabled: isL, autoComplete: "off", autoCapitalize: "off", spellCheck: false, value: form.weid, onChange: (e) => setForm({ ...form, weid: e.target.value }) })), /* @__PURE__ */ React.createElement(IdError, { value: form.weid }), dupMember ? /* @__PURE__ */ React.createElement("div", { className: "status-line bad" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 16 }), "هذا المعرّف مسجّل للعضو ", dupMember.name) : null, banned ? /* @__PURE__ */ React.createElement("div", { className: "status-line bad" }, /* @__PURE__ */ React.createElement(Icon, { n: "Ban", size: 16 }), "هذا المعرّف موجود في قائمة الطرد") : null, /* @__PURE__ */ React.createElement(Field, { label: "الرتبة" }, /* @__PURE__ */ React.createElement("select", { id: "edit-rank", className: "input", disabled: isL, value: form.rank, onChange: (e) => setForm({ ...form, rank: e.target.value }) }, (isL ? [LEADER_RANK] : RANKS).map((r) => /* @__PURE__ */ React.createElement("option", { key: r }, r)))), /* @__PURE__ */ React.createElement(Field, { label: "تاريخ الانضمام" }, /* @__PURE__ */ React.createElement("input", { id: "edit-joined", type: "date", className: "input", value: form.joined, onChange: (e) => setForm({ ...form, joined: e.target.value }) })), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Check", className: "btn-block", disabled: !form.name.trim() || !validId(form.weid) || !!dupMember || !!banned, onClick: saveEdit }, "حفظ")));
   if (mode === "kick") return /* @__PURE__ */ React.createElement(Sheet, { title: "طرد العضو", onClose: () => setMode("view") }, /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "UserX", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "سيُحذف ", m.name, " من القائمة ويُضاف معرّفه إلى قائمة الطرد، فلا يمكن تسجيله من جديد.")), /* @__PURE__ */ React.createElement(Field, { label: "سبب الطرد" }, /* @__PURE__ */ React.createElement("textarea", { id: "kick-reason", className: "input", value: kickReason, onChange: (e) => setKickReason(e.target.value), placeholder: "مثال: غياب طويل بلا عذر" })), !validId(m.weid) ? /* @__PURE__ */ React.createElement("div", { className: "status-line bad" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 16 }), "معرّف هذا العضو تالف فلا يمكن حظره. عدّل المعرّف أولاً، أو احذف التسجيل إن كان خطأ إدخال.") : null, /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "UserX", className: "btn-block", disabled: !validId(m.weid), onClick: kick }, "تأكيد الطرد")));
-  return /* @__PURE__ */ React.createElement(Sheet, { title: "بطاقة العضو", onClose }, /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("div", { className: "avatar", style: { width: 54, height: 54, fontSize: 24 } }, initial(m.name)), /* @__PURE__ */ React.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 18 } }, m.name), /* @__PURE__ */ React.createElement("div", { className: "member-badges member-badges-spaced" }, /* @__PURE__ */ React.createElement(Badge, { tone: "gold", icon: isL ? "Crown" : void 0 }, m.rank), acct && !isL ? /* @__PURE__ */ React.createElement(Badge, { tone: "mute", icon: "Shield" }, R(acct.role) ? R(acct.role).label : "حساب") : null, m.fake ? /* @__PURE__ */ React.createElement(Badge, { tone: "fake", icon: "UserX" }, "حساب وهمي") : null, low ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : null, pts !== void 0 && !low && !m.fake ? /* @__PURE__ */ React.createElement(Badge, { tone: "ok", icon: "Check" }, "نشط") : null))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { paddingBlock: 4 } }, /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "معرّف WePlay"), /* @__PURE__ */ React.createElement("span", { className: "row" }, /* @__PURE__ */ React.createElement(IdText, { id: m.weid }), validId(m.weid) ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", style: { width: 32, height: 32 }, "aria-label": "نسخ المعرّف", onClick: () => copyText(m.weid, notify) }, /* @__PURE__ */ React.createElement(Icon, { n: "Copy", size: 16 })) : null)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "تاريخ الانضمام"), /* @__PURE__ */ React.createElement("span", null, fmtFull(m.joined))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "نشاط هذا الأسبوع"), /* @__PURE__ */ React.createElement("span", { className: `mono ${low ? "t-danger" : ""}` }, pts === void 0 ? "لم يُسجَّل" : nf(pts))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "سرقات هذا الأسبوع"), /* @__PURE__ */ React.createElement("span", { className: "mono" }, stealWeek(db, wk, m.id))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "إجمالي السرقات"), /* @__PURE__ */ React.createElement("span", { className: "mono" }, steal)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "الحضور اليوم"), /* @__PURE__ */ React.createElement("span", null, !attRec ? "لم يُسجَّل" : attRec.out ? `انصرف ${fmtTime(attRec.out)}` : `حاضر${attRec.in ? " منذ " + fmtTime(attRec.in) : ""}`)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "الإنذارات"), /* @__PURE__ */ React.createElement("span", { className: warns.length ? "t-danger" : "" }, warns.length))), /* @__PURE__ */ React.createElement("div", { className: "account-grid account-grid-2" }, !isL ? /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "ShieldAlert", onClick: () => setMode("warn") }, "إصدار إنذار") : null, /* @__PURE__ */ React.createElement(Btn, { icon: present ? "RotateCcw" : "UserCheck", onClick: togglePresent }, present ? "إلغاء الحضور" : "تسجيل حضور"), canEdit ? /* @__PURE__ */ React.createElement(Btn, { icon: "Pencil", onClick: startEdit }, "تعديل البيانات") : null, canAdmin ? /* @__PURE__ */ React.createElement(Btn, { icon: "ShieldCheck", onClick: openRank }, "الرتبة والصلاحية") : null, can.steal(me) ? React.createElement(Btn, { icon: "Swords", onClick: () => setMode("stealing") }, "تعديل السرقات") : null, can.steal(me) && steal > 0 ? /* @__PURE__ */ React.createElement(ConfirmBtn, { icon: "RotateCcw", label: "تصفير سرقات العضو", onConfirm: resetMemberSteal }) : null, canEdit && !isL ? /* @__PURE__ */ React.createElement(Btn, { icon: "UserX", onClick: toggleFake }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي") : null, canEdit && !isL ? /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "Ban", className: "btn-block", style: { gridColumn: "1 / -1" }, onClick: () => setMode("kick") }, "طرد العضو") : null, canEdit && !isL ? /* @__PURE__ */ React.createElement(ConfirmBtn, { icon: "Trash2", label: "حذف التسجيل (خطأ إدخال)", className: "btn-block", style: { gridColumn: "1 / -1" }, onConfirm: remove }) : null), warns.length ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "h-sec", style: { fontSize: 15, marginBottom: 6 } }, "سجل الإنذارات"), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, warns.slice(0, 5).map((w) => /* @__PURE__ */ React.createElement("div", { key: w.id, className: "list-row" }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name", style: { whiteSpace: "normal" } }, w.reason), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, fmtFull(w.date), " · بواسطة ", w.by)))))) : null);
+  const stat = (icon, label, value) => h("div", null,
+    h(Icon, { n: icon, size: 18 }), h("strong", null, value), h("small", null, label));
+  const canReset = can.steal(me) && steal > 0;
+  return h(Sheet, { title: "بطاقة العضو", onClose },
+    h("div", { className: "profile-lead" },
+      h("div", { className: "avatar" }, isL ? h(Icon, { n: "Crown", size: 26 }) : initial(m.name)),
+      h("div", { className: "flex-fill" },
+        h("bdi", { className: "profile-name" }, m.name),
+        h("div", { className: "member-badges" },
+          h(Badge, { tone: "gold" }, m.rank),
+          acct && !isL && h(Badge, { tone: "mute", icon: "Shield" }, R(acct.role).label),
+          m.fake && h(Badge, { tone: "fake", icon: "UserX" }, "حساب وهمي"),
+          low && h(Badge, { tone: "danger" }, "تحذير"),
+          pts !== undefined && !low && !m.fake && h(Badge, { tone: "ok" }, "نشط"))),
+      validId(m.weid) ? h("button", { type: "button", className: "copy-id", "aria-label": "نسخ المعرّف " + m.weid,
+        onClick: () => copyText(m.weid, notify) }, h(Icon, { n: "Copy", size: 16 }), h(IdText, { id: m.weid })) : h(IdText, { id: m.weid })),
+    h("div", { className: "profile-stats" },
+      stat("Activity", "نشاط الأسبوع", pts === undefined ? "—" : nf(pts)),
+      stat("Swords", "سرقات الأسبوع", nf(stealWeek(db, wk, m.id))),
+      stat("Trophy", "كل السرقات", nf(steal)),
+      stat("ShieldAlert", "الإنذارات", warns.length)),
+    h("div", { className: "profile-dates" },
+      h("span", null, h(Icon, { n: "CalendarDays", size: 16 }), "انضم في ", fmtFull(m.joined)),
+      h("span", null, h(Icon, { n: "Clock", size: 16 }),
+        !attRec ? "لم يسجل الحضور اليوم" : attRec.out ? "انصرف " + fmtTime(attRec.out) : attRec.in ? "حاضر منذ " + fmtTime(attRec.in) : "حاضر")),
+    h("div", { className: "account-grid account-grid-2 profile-actions" },
+      can.steal(me) && h(Btn, { kind: "gold", icon: "Swords", onClick: () => setMode("stealing") }, "تعديل السرقات"),
+      can.events(me) && h(Btn, { icon: present ? "RotateCcw" : "UserCheck", onClick: togglePresent }, present ? "إلغاء الحضور" : "تسجيل حضور"),
+      canEdit && h(Btn, { icon: "Pencil", onClick: startEdit }, "تعديل البيانات"),
+      canAdmin && h(Btn, { icon: "ShieldCheck", onClick: openRank }, "الرتبة والصلاحية"),
+      !isL && h(Btn, { icon: "ShieldAlert", onClick: () => setMode("warn") }, "إصدار إنذار"),
+      canEdit && !isL && h(Btn, { icon: "UserX", onClick: toggleFake }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي")),
+    (canReset || (canEdit && !isL)) && h("details", { className: "reset-tools profile-reset" },
+      h("summary", null, h(Icon, { n: "AlertTriangle", size: 17 }), "التصفير والحذف", h(Icon, { n: "ChevronDown", size: 17 })),
+      canReset && h(ConfirmBtn, { icon: "RotateCcw", label: "تصفير سرقات العضو", onConfirm: resetMemberSteal }),
+      canEdit && !isL && h(Btn, { kind: "danger", icon: "Ban", onClick: () => setMode("kick") }, "طرد العضو"),
+      canEdit && !isL && h(ConfirmBtn, { icon: "Trash2", label: "حذف التسجيل (خطأ إدخال)", onConfirm: remove })),
+    warns.length ? h("div", null, h("h3", { className: "h-sec", style: { fontSize: 15, marginBottom: 6 } }, "سجل الإنذارات"), h("div", { className: "card card-flush divide" }, warns.slice(0, 5).map((w) => h("div", { key: w.id, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name", style: { whiteSpace: "normal" } }, w.reason), h("div", { className: "lr-sub" }, fmtFull(w.date), " · بواسطة ", w.by)))))) : null);
 }
-function Home({ openMember, go }) {
+function MemberCard({ row, low, onOpen }) {
+  const { m, pts, steal, warns } = row;
+  const mark = m.leader ? "Crown" : m.rank === "عضو" ? null : "Shield";
+  const label = m.fake ? "وهمي" : pts === null ? "غير مسجّل" : low ? "تحذير" : "نشط";
+  const tone = m.fake ? "fake" : pts === null ? "mute" : low ? "danger" : "ok";
+  const stat = (n, title, value, color = "") => h("span", { className: "member-value " + color },
+    h(Icon, { n, size: 15 }), h("span", null, title), h("b", null, value));
+  return h("button", { type: "button", className: "mcard" + (low ? " low" : "") + (m.leader ? " chief" : ""),
+    onClick: () => onOpen(m.id), "aria-haspopup": "dialog" },
+    h("span", { className: "person" },
+      h("span", { className: "avatar", "aria-hidden": true }, mark ? h(Icon, { n: mark, size: 22 }) : initial(m.name)),
+      h("span", { className: "person-text" },
+        h("bdi", { className: "mc-name" }, m.name),
+        h("span", { className: "mc-sub" }, h("span", { className: mark ? "t-gold" : "" }, m.rank),
+          h("span", { className: "dot" }), h(IdText, { id: m.weid }))),
+      h(Badge, { tone, icon: low && !m.fake ? "AlertTriangle" : undefined }, label),
+      h(Icon, { n: "ChevronLeft", size: 17, className: "t-mute" })),
+    h("span", { className: "member-values" },
+      stat("Activity", "نشاط الأسبوع", pts === null ? "—" : nf(pts), low ? "t-danger" : ""),
+      stat("Swords", "السرقات", nf(steal), "t-gold"),
+      stat("ShieldAlert", warns >= 3 ? "إنذارات متكررة" : "إنذارات", warns, warns ? "t-danger" : "")));
+}
+
+function Home({ openMember, go, view }) {
   const { db, me, mutate, notify } = useApp();
   const t = todayKey(), wk = currentWeekKey();
-  const [q, setQ] = useState("");
-  const [f, setF] = useState("all");
-  const [sortBy, setSortBy] = useState("rank");
+  const [q, setQ] = useState(view.current.q || "");
+  const [f, setF] = useState(view.current.filter || "all");
+  const [sortBy, setSortBy] = useState(view.current.sortBy || "rank");
+  const [compact, setCompact] = useState(!!view.current.compact);
+  useEffect(() => {
+    view.current = { q, filter: f, sortBy, compact };
+  }, [q, f, sortBy, compact, view]);
   const warnCount = useMemo(() => {
     const c = {};
     db.warnings.forEach((w) => {
@@ -794,18 +913,50 @@ function Home({ openMember, go }) {
     notify("تم مسح البيانات التجريبية، ابدأ بتسجيل الأعضاء");
   };
   const [askClear, setAskClear] = useState(false);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Alerts, { go: key => key === "bad" ? (setQ(""), setF("bad")) : go(key) }), db.demo ? /* @__PURE__ */ React.createElement("div", { className: "note gold" }, /* @__PURE__ */ React.createElement(Icon, { n: "Info", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8 } }, askClear ? /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement(Btn, { kind: "danger", className: "btn-sm", icon: "Trash2", onClick: clearDemo }, "تأكيد المسح"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", onClick: () => setAskClear(false) }, "إلغاء")) : /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Trash2", onClick: () => setAskClear(true) }, "مسح البيانات التجريبية")) : null)) : null, counts.fake ? /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "UserX", size: 20 }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, counts.fake, " حساب وهمي معلّم في قائمة الأعضاء. يظهر هذا التنبيه لجميع المشرفين."), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("fake") }, "عرض الحسابات")) : null, /* @__PURE__ */ React.createElement("div", { className: "strip", "aria-label": "ملخص القبيلة" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, /* @__PURE__ */ React.createElement(CountUp, { value: counts.all, ms: 800, fmt: String })), /* @__PURE__ */ React.createElement("small", null, "عضو")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: counts.warn ? "t-danger" : "" }, counts.warn), /* @__PURE__ */ React.createElement("small", null, "تحت ", THRESHOLD)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(stealToday)), /* @__PURE__ */ React.createElement("small", null, "سرقات الأسبوع")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, chestsWeek), /* @__PURE__ */ React.createElement("small", null, "صناديق الأسبوع"))), recorded.length ? /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginTop: -6 } }, "متوسط النشاط هذا الأسبوع: ", /* @__PURE__ */ React.createElement("b", { className: "mono t-gold" }, nf(avg))) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "member-search", value: q, onChange: setQ }), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "تصفية الأعضاء" }, [["all", "الكل"], ["staff", "الإدارة"], ["active", "نشط"], ["warn", "تحذير"], ["fake", "وهمي"], ...counts.bad ? [["bad", "معرّف تالف"]] : []].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${ff === k ? "on" : ""}`, "aria-pressed": ff === k, onClick: () => setF(k) }, l, " ", /* @__PURE__ */ React.createElement("b", null, counts[k])))), React.createElement("div", { className: "roster-tools" },
-    React.createElement("span", { role: "status" }, "النتائج ", shown.length, " / ", rows.length),
-    React.createElement("select", { "aria-label": "ترتيب القائمة", value: sortBy, onChange: e => setSortBy(e.target.value) },
-      React.createElement("option", { value: "rank" }, "حسب الرتبة"),
-      React.createElement("option", { value: "act_desc" }, "الأكثر نشاطاً"),
-      React.createElement("option", { value: "act_asc" }, "الأقل نشاطاً"))), shown.length === 0 ? db.members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Users", title: "لا يوجد أعضاء بعد", text: can.members(me) ? "افتح «المزيد» ثم «تسجيل عضو جديد» لإضافة أول عضو." : "ينتظر شيخ القبول تسجيل الأعضاء." }) : /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج مطابقة", text: "غيّر كلمة البحث أو التصفية." }) : React.createElement("div", { className: "roster-grid" }, shown.map((r) => {
-    const isLow = low(r);
-    return /* @__PURE__ */ React.createElement("button", { type: "button", key: r.m.id, className: `mcard ${isLow ? "low" : ""}`, onClick: () => openMember(r.m.id) }, /* @__PURE__ */ React.createElement("div", { className: "row", style: { width: "100%" } }, /* @__PURE__ */ React.createElement("div", { className: "avatar" }, initial(r.m.name)), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { className: "mc-name" }, r.m.name), /* @__PURE__ */ React.createElement("div", { className: "mc-sub" }, /* @__PURE__ */ React.createElement("span", { className: r.m.leader ? "t-gold" : void 0 }, r.m.leader ? /* @__PURE__ */ React.createElement(Icon, { n: "Crown", size: 13 }) : null, r.m.leader ? " " : "", r.m.rank), /* @__PURE__ */ React.createElement("span", { className: "dot" }), /* @__PURE__ */ React.createElement(IdText, { id: r.m.weid }))), /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })), /* @__PURE__ */ React.createElement("div", { className: "member-badges" }, r.pts === null ? /* @__PURE__ */ React.createElement(Badge, { tone: "mute" }, "لم يُسجَّل نشاط") : isLow ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : r.m.fake ? null : /* @__PURE__ */ React.createElement(Badge, { tone: "ok", icon: "Check" }, "نشط"), r.m.fake ? /* @__PURE__ */ React.createElement(Badge, { tone: "fake", icon: "UserX" }, "حساب وهمي") : null, r.warns >= 3 ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "ShieldAlert" }, "إنذارات متكررة") : null), /* @__PURE__ */ React.createElement("div", { className: "mc-stats" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "النشاط الأسبوعي"), /* @__PURE__ */ React.createElement("strong", { className: isLow ? "t-danger" : "" }, r.pts === null ? "—" : nf(r.pts))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "السرقات (الكلي)"), /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(r.steal))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "الإنذارات"), /* @__PURE__ */ React.createElement("strong", { className: r.warns ? "t-danger" : "" }, r.warns))));
-  })));
+  const filter = key => { setQ(""); setF(key); };
+  const metric = (icon, label, value, action) => h("button", { type: "button", onClick: action },
+    h(Icon, { n: icon, size: 18 }), h("strong", null, nf(value)), h("span", null, label));
+  const filters = [["all","الكل"], ["staff","الإدارة"], ["active","نشط"], ["warn","تحذير"], ["fake","وهمي"]];
+  if (counts.bad) filters.push(["bad", "معرّف تالف"]);
+  return h(React.Fragment, null,
+    h("section", { className: "overview", "aria-label": "ملخص القبيلة" },
+      h("div", { className: "overview-head" },
+        h("div", null, h("h2", null, "ملخص الأسبوع"),
+          h("div", { className: "period" }, h(Icon, { n: "CalendarDays", size: 14 }), fmtShort(wk), " – ", fmtShort(addDays(wk,7)))),
+        h("div", { className: "crest", "aria-hidden": true }, h("span", { dir:"ltr" }, "SOA"))),
+      h("div", { className: "metrics" },
+        metric("Users", "الأعضاء", counts.all, () => filter("all")),
+        metric("Swords", "السرقات", stealToday, () => go("steal")),
+        metric("Package", "الصناديق", chestsWeek, () => go("chests")),
+        metric("AlertTriangle", "تحت " + THRESHOLD, counts.warn, () => filter("warn")))),
+    h(Alerts, { go: key => key === "bad" ? filter("bad") : go(key) }),
+    db.demo ? h("div", { className: "note gold" }, h(Icon, { n: "Info", size: 20 }), h("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? h("div", { style: { marginTop: 8 } }, askClear ? h("div", { className: "row" }, h(Btn, { kind: "danger", className: "btn-sm", icon: "Trash2", onClick: clearDemo }, "تأكيد المسح"), h(Btn, { className: "btn-sm", onClick: () => setAskClear(false) }, "إلغاء")) : h(Btn, { className: "btn-sm", icon: "Trash2", onClick: () => setAskClear(true) }, "مسح البيانات التجريبية")) : null)) : null, counts.fake ? h("div", { className: "note warn" }, h(Icon, { n: "UserX", size: 20 }), h("div", { style: { flex: 1 } }, counts.fake, " حساب وهمي معلّم في قائمة الأعضاء. يظهر هذا التنبيه لجميع المشرفين."), h(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("fake") }, "عرض الحسابات")) : null,
+    recorded.length ? h("div", { className: "sub" }, "متوسط النشاط هذا الأسبوع ", h("b", { className: "mono t-gold" }, nf(avg))) : null,
+    h("div", { className: "directory-actions" },
+      h(SearchBox, { id: "member-search", value: q, onChange: setQ }),
+      can.members(me) ? h(Btn, { kind: "gold", icon: "UserPlus", onClick: () => go("recruit"), "aria-label": "تسجيل عضو جديد" }, "إضافة") : null),
+    h("div", { className: "chips", role: "group", "aria-label": "تصفية الأعضاء" },
+      filters.map(([k,l]) => h("button", { type: "button", key: k, className: "chip" + (ff === k ? " on" : ""),
+        "aria-pressed": ff === k, onClick: () => setF(k) }, l, h("b", null, counts[k])))),
+    h("div", { className: "roster-tools" },
+      h("span", { role: "status" }, "النتائج ", shown.length, " / ", rows.length),
+      h("label", { className: "sort-control" },
+        h(Icon, { n: "ArrowUpDown", size: 16 }),
+        h("select", { "aria-label": "ترتيب القائمة", value: sortBy, onChange: e => setSortBy(e.target.value) },
+          h("option", { value: "rank" }, "حسب الرتبة"),
+          h("option", { value: "act_desc" }, "الأكثر نشاطاً"),
+          h("option", { value: "act_asc" }, "الأقل نشاطاً"))),
+      h("button", { type: "button", className: "icon-btn density", "aria-label": "عرض مختصر",
+        "aria-pressed": compact, onClick: () => setCompact(!compact) }, h(Icon, { n: compact ? "LayoutGrid" : "List" }))),
+    shown.length ? h("div", { className: "roster-grid" + (compact ? " compact" : "") },
+      shown.map(row => h(MemberCard, { key: row.m.id, row, low: low(row), onOpen: openMember }))) :
+      rows.length ? h("div", { className: "empty" },
+        h(Icon, { n: "Search", size: 30 }), h("b", null, "لا نتائج مطابقة"),
+        h(Btn, { icon: "RotateCcw", onClick: () => filter("all") }, "عرض الكل")) :
+        h(Empty, { icon: "Users", title: "لا يوجد أعضاء بعد", text: can.members(me) ? "اضغط على إضافة لتسجيل أول عضو." : "" }));
 }
 function Stealing() {
-  const { db, me, mutate, notify } = useApp();
+  const { db, me, mutate, notify, drafts } = useApp();
   const edit = can.steal(me);
   const [wkSel, setWkSel] = useState(null);
   const [q, setQ] = useState("");
@@ -814,7 +965,7 @@ function Stealing() {
   const wk = wkSel || cw;
   const setWk = (k) => setWkSel(k >= cw ? null : k);
   const key = STEAL_W + wk;
-  const dr = useDraft(db.stealing[key] || {}, key);
+  const dr = useDraft(db.stealing[key] || {}, key, "stealing");
   const members = db.members;
   const cnt = (id) => parseInt(dr.val(id), 10) || 0;
   const total = members.reduce((s, m) => s + cnt(m.id), 0);
@@ -850,7 +1001,7 @@ function Stealing() {
     mutate((n) => {
       delete n.stealing[p.k];
     }, `تصفير سرقات ${p.label} (كان ${p.total})`);
-    dr.reset();
+    drafts.current.delete("stealing:" + p.k);
     notify("صُفّرت هذه الفترة");
   };
   const resetAll = () => {
@@ -858,10 +1009,15 @@ function Stealing() {
     mutate((n) => {
       n.stealing = {};
     }, `تصفير كل السرقات للجميع (كان ${was})`);
-    dr.reset();
+    for (const k of drafts.current.keys()) {
+      if (k.startsWith("stealing:")) drafts.current.delete(k);
+    }
     notify("صُفّرت كل السرقات");
   };
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(WeekNav, { wk, setWk }), /* @__PURE__ */ React.createElement("div", { className: "hero-total" }, /* @__PURE__ */ React.createElement("span", { className: "sub" }, wk === cw ? "مجموع سرقات هذا الأسبوع" : "مجموع سرقات هذا الأسبوع المحدد"), /* @__PURE__ */ React.createElement("span", { className: "big gold-text" }, /* @__PURE__ */ React.createElement(CountUp, { value: total })), /* @__PURE__ */ React.createElement("div", { className: "hero-sub" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "المجموع الكلي (لا يُمسح)"), /* @__PURE__ */ React.createElement("strong", null, nf(allTotal))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "أعضاء لديهم سرقات"), /* @__PURE__ */ React.createElement("strong", null, nf(holders)))), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", style: { marginTop: 12, marginInlineEnd: 8 }, icon: "List", onClick: () => setDetail(true) }, "من أين المجموع؟"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", style: { marginTop: 12 }, icon: "Copy", onClick: () => copyText(`إجمالي سرقات أسبوع ${fmtShort(wk)}: ${total}\nالإجمالي الكلي للقبيلة: ${allTotal}`, notify) }, "نسخ الملخص للهجوم")), !edit ? /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن السرقات لتعديل الأعداد.") : null, edit ? /* @__PURE__ */ React.createElement("div", { className: "row", style: { gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير هذا الأسبوع", onConfirm: resetWeek }), /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير الكل", onConfirm: resetAll })) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "steal-search", value: q, onChange: setQ }), members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, shown.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, m.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, m.rank, " · ", /* @__PURE__ */ React.createElement("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? /* @__PURE__ */ React.createElement("div", { className: "stepper" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))) }, /* @__PURE__ */ React.createElement(Icon, { n: "Minus", size: 18 })), /* @__PURE__ */ React.createElement("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), /* @__PURE__ */ React.createElement("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))) }, /* @__PURE__ */ React.createElement(Icon, { n: "Plus", size: 18 }))) : /* @__PURE__ */ React.createElement("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), /* @__PURE__ */ React.createElement(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? /* @__PURE__ */ React.createElement(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Info", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, periods.map((p) => /* @__PURE__ */ React.createElement("div", { key: p.k, className: "list-row" }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, p.label), p.legacy ? /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), /* @__PURE__ */ React.createElement("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), /* @__PURE__ */ React.createElement("div", { className: "row", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("span", { className: "sub" }, "المجموع الكلي"), /* @__PURE__ */ React.createElement("strong", { className: "mono" }, nf(stealAll(db)))))) : null);
+  return h(React.Fragment, null, h(WeekNav, { wk, setWk }), h("div", { className: "hero-total" }, h("span", { className: "sub" }, wk === cw ? "مجموع سرقات هذا الأسبوع" : "مجموع سرقات هذا الأسبوع المحدد"), h("span", { className: "big gold-text" }, nf(total)), h("div", { className: "hero-sub" }, h("div", null, h("small", null, "كل الأسابيع"), h("strong", null, nf(allTotal))), h("div", null, h("small", null, "أعضاء لديهم سرقات"), h("strong", null, nf(holders)))), h("div", { className: "hero-actions" },
+      h(Btn, { className: "btn-sm", icon: "List", onClick: () => setDetail(true) }, "التفاصيل"),
+      h(Btn, { className: "btn-sm", icon: "Copy", onClick: () => copyText(`إجمالي سرقات أسبوع ${fmtShort(wk)}: ${total}\nالإجمالي الكلي للقبيلة: ${allTotal}`, notify) }, "نسخ الملخص"))),
+    !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن السرقات لتعديل الأعداد.") : null, edit ? h("details", { className: "reset-tools" }, h("summary", null, h(Icon, { n: "RotateCcw", size: 16 }), "خيارات التصفير", h(Icon, { n: "ChevronDown", size: 16 })), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير هذا الأسبوع", onConfirm: resetWeek }), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير الكل", onConfirm: resetAll })) : null, h(SearchBox, { id: "steal-search", value: q, onChange: setQ }), members.length === 0 ? h(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) : h("div", { className: "card card-flush divide" }, shown.map((m) => h("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, m.name), h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? h("div", { className: "stepper" }, h("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))) }, h(Icon, { n: "Minus", size: 18 })), h("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), h("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))) }, h(Icon, { n: "Plus", size: 18 }))) : h("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? h(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, h("div", { className: "form" }, h("div", { className: "note" }, h(Icon, { n: "Info", size: 20 }), h("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? h("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : h("div", { className: "card card-flush divide" }, periods.map((p) => h("div", { key: p.k, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, p.label), p.legacy ? h("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), h("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), h("div", { className: "row", style: { justifyContent: "space-between" } }, h("span", { className: "sub" }, "المجموع الكلي"), h("strong", { className: "mono" }, nf(stealAll(db)))))) : null);
 }
 function Chests() {
   const { db, me, mutate, notify } = useApp();
@@ -958,8 +1114,8 @@ function ActivityPage() {
   const [onlyLow, setOnlyLow] = useState(false);
   const [warnAll, setWarnAll] = useState(false);
   const [warnFor, setWarnFor] = useState(null);
-  const dr = useDraft(db.activity[wk] || {}, wk);
-  const donationDraft = useDraft((db.donations || {})[wk] || {}, wk);
+  const dr = useDraft(db.activity[wk] || {}, wk, "activity");
+  const donationDraft = useDraft((db.donations || {})[wk] || {}, wk, "donations");
   const members = db.members;
   const pts = (id) => {
     const v = dr.val(id);
@@ -1364,7 +1520,7 @@ function More({ onSub, onLogout }) {
     { k: "backup", icon: "Download", title: "نسخة احتياطية", desc: "تنزيل واسترجاع كل البيانات", show: can.leader(me) },
     { k: "audit", icon: "ScrollText", title: "سجل العمليات", desc: "من فعل ماذا ومتى", show: can.leader(me) }
   ].filter((i) => i.show);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "card row" }, /* @__PURE__ */ React.createElement("div", { className: "avatar" }, /* @__PURE__ */ React.createElement(Icon, { n: R(me.role).icon, size: 22 })), /* @__PURE__ */ React.createElement("div", { className: "flex-fill" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold" }, me.name), /* @__PURE__ */ React.createElement("div", { className: "sub" }, R(me.role).label, " · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, me.weid)))), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, items.map((i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i.k, className: "menu-item", onClick: () => onSub(i.k) }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico" }, /* @__PURE__ */ React.createElement(Icon, { n: i.icon, size: 22 })), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 600 } }, i.title), /* @__PURE__ */ React.createElement("span", { className: "sub", style: { display: "block" } }, i.desc)), i.n ? /* @__PURE__ */ React.createElement(Badge, { tone: "gold" }, i.n) : null, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })))), /* @__PURE__ */ React.createElement(Btn, { icon: "LogOut", className: "btn-block", onClick: onLogout }, "تسجيل الخروج"));
+  return h(React.Fragment, null, h("div", { className: "card row profile-lead" }, h("div", { className: "avatar" }, h(Icon, { n: R(me.role).icon, size: 22 })), h("div", { className: "flex-fill" }, h("div", { className: "font-semibold" }, me.name), h("div", { className: "sub" }, R(me.role).label, " · ", h("span", { className: "mono" }, me.weid)))), h("div", { className: "action-menu" }, items.map((i) => h("button", { type: "button", key: i.k, className: "menu-item", "data-route": i.k, onClick: () => onSub(i.k) }, h("span", { className: "menu-ico" }, h(Icon, { n: i.icon, size: 22 })), h("span", { style: { flex: 1, minWidth: 0 } }, h("span", { style: { display: "block", fontWeight: 600 } }, i.title), h("span", { className: "sub", style: { display: "block" } }, i.desc)), i.n ? h(Badge, { tone: "gold" }, i.n) : null, h(Icon, { n: "ChevronLeft", size: 18, className: "t-mute" })))), h(Btn, { icon: "LogOut", className: "btn-block", onClick: onLogout }, "تسجيل الخروج"));
 }
 const NAV = [
   { k: "home", label: "الرئيسية", icon: "Users" },
@@ -1408,6 +1564,18 @@ function App() {
   const [tab, setTab] = useState("home");
   const [sub, setSub] = useState(null);
   const navHistory = useRef([]);
+  const directory = useRef({});
+  const drafts = useRef(new Map());
+  useEffect(() => {
+    drafts.current.clear();
+    directory.current = {};
+  }, [authUid]);
+  const returnScroll = useRef(0);
+  useEffect(() => {
+    const old = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => { history.scrollRestoration = old; };
+  }, []);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [saveState, setSaveState] = useState("saved");
   const pendingSaves = useRef(0);
@@ -1462,8 +1630,9 @@ function App() {
     const t = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(t);
   }, [toast]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
+  React.useLayoutEffect(() => {
+    window.scrollTo(0, returnScroll.current);
+    returnScroll.current = 0;
   }, [tab, sub]);
   const notify = (text, kind = "ok") => setToast({ text, kind, k: Math.random() });
   const mutate = (fn, log, actor) => {
@@ -1525,6 +1694,7 @@ function App() {
     });
   }, [me && me.id, ready.users, db.users.length]);
   const onLogin = () => {
+    directory.current = {};
     loginFlag.current = true;
     navHistory.current = [];
     setTab("home");
@@ -1546,6 +1716,7 @@ function App() {
     }
   };
   const onLogout = () => {
+    directory.current = {};
     FB.signOut();
     navHistory.current = [];
     setSub(null);
@@ -1557,8 +1728,9 @@ function App() {
   if (!ready.data || !ready.users) return /* @__PURE__ */ React.createElement(Centered, null, /* @__PURE__ */ React.createElement("span", { className: "loader" }), "جارٍ التحميل...");
   if (!me) return /* @__PURE__ */ React.createElement(Centered, null, "هذا الحساب غير مفعّل أو تم حذفه.", /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-gold", onClick: onLogout }, "خروج"));
   const page = tab === "more" && sub ? sub : tab;
-  const currentRoute = () => ({ tab, sub });
+  const currentRoute = () => ({ tab, sub, y: window.scrollY });
   const goTab = (k) => {
+    if (!NAV.some(n => n.k === k)) return goSub(k);
     if (k === tab && !sub) {
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       return;
@@ -1570,11 +1742,13 @@ function App() {
   const goSub = (k) => {
     navHistory.current.push(currentRoute());
     history.pushState({ nav: 1 }, "");
+    setTab("more");
     setSub(k);
   };
   const popRoute = () => {
     const previous = navHistory.current.pop();
     if (!previous) return false;
+    returnScroll.current = previous.y;
     setTab(previous.tab);
     setSub(previous.sub);
     return true;
@@ -1586,7 +1760,7 @@ function App() {
     else { setTab("home"); setSub(null); }
   };
   let body = null;
-  if (page === "home") body = /* @__PURE__ */ React.createElement(Home, { openMember: setMemberId, go: goTab });
+  if (page === "home") body = h(Home, { openMember: setMemberId, go: goTab, view: directory });
   else if (page === "steal") body = /* @__PURE__ */ React.createElement(Stealing, null);
   else if (page === "chests") body = /* @__PURE__ */ React.createElement(Chests, null);
   else if (page === "activity") body = /* @__PURE__ */ React.createElement(ActivityPage, null);
@@ -1599,7 +1773,31 @@ function App() {
   else if (page === "report") body = /* @__PURE__ */ React.createElement(Report, null);
   else if (page === "backup") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Backup, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "audit") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Audit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
-  return /* @__PURE__ */ React.createElement(Ctx.Provider, { value: { db, me, mutate, notify } }, /* @__PURE__ */ React.createElement("header", { className: "header" }, /* @__PURE__ */ React.createElement("div", { className: "header-in gutter col" }, page === "home" ? React.createElement("span", { className: "brand-mark", "aria-hidden": true }) : React.createElement("button", { type: "button", className: "icon-btn bordered", "aria-label": "رجوع للصفحة السابقة", onClick: goBack }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })), /* @__PURE__ */ React.createElement("div", { className: "header-heading", style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("h1", { className: "header-title gold-text" }, TITLES[page]), /* @__PURE__ */ React.createElement("div", { className: "header-meta" }, /* @__PURE__ */ React.createElement("p", { className: "header-sub" }, "SOA"), /* @__PURE__ */ React.createElement("span", { className: `sync-state ${online ? "is-online" : "is-offline"} ${saveState === "saving" ? "is-saving" : ""} ${saveState === "error" ? "is-error" : ""}`, role: "status", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }), !online ? "بلا اتصال" : saveState === "saving" ? "كيْتحفظ..." : saveState === "error" ? "ما تحفظش" : "متصل · محفوظ"))), /* @__PURE__ */ React.createElement("div", { className: "role-chip" }, /* @__PURE__ */ React.createElement(Icon, { n: R(me.role).icon, size: 14 }), R(me.role).label))), /* @__PURE__ */ React.createElement("main", { className: "main gutter col", key: page }, body), /* @__PURE__ */ React.createElement("nav", { className: "nav", "aria-label": "التنقل الرئيسي" }, /* @__PURE__ */ React.createElement("div", { className: "nav-in col" }, NAV.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n.k, className: `nav-btn ${tab === n.k ? "on" : ""}`, "aria-current": tab === n.k ? "page" : void 0, onClick: () => goTab(n.k) }, /* @__PURE__ */ React.createElement(Icon, { n: n.icon, size: 21, sw: tab === n.k ? 2.1 : 1.7 }), /* @__PURE__ */ React.createElement("span", null, n.label))))), memberId ? /* @__PURE__ */ React.createElement(MemberSheet, { id: memberId, onClose: () => setMemberId(null) }) : null, toast ? /* @__PURE__ */ React.createElement("div", { className: "toast-wrap", key: toast.k }, /* @__PURE__ */ React.createElement("div", { className: `toast ${toast.kind === "warn" ? "warn" : ""}`, role: "status" }, /* @__PURE__ */ React.createElement(Icon, { n: toast.kind === "warn" ? "AlertTriangle" : "CheckCircle2", size: 18 }), toast.text)) : null);
+  const atRoot = page === "home" && !navHistory.current.length;
+  const sync = !online ? "بلا اتصال" : saveState === "saving" ? "جارٍ الحفظ" : saveState === "error" ? "تعذّر الحفظ" : "متصل · محفوظ";
+  return h(Ctx.Provider, { value: { db, me, mutate, notify, drafts } },
+    h("header", { className: "header" },
+      h("div", { className: "header-in gutter col" },
+        atRoot ? h("span", { className: "brand-mark", "aria-hidden": true }) :
+          h("button", { type: "button", className: "icon-btn back-action", "aria-label": "رجوع للصفحة السابقة", onClick: goBack },
+            h(Icon, { n: "ArrowRight", size: 23, sw: 2.2 })),
+        h("div", { className: "header-heading" },
+          h("h1", { className: "header-title" }, TITLES[page]),
+          h("div", { className: "header-meta" }, h("span", { className: "header-sub" }, "SOA"),
+            h("span", { className: "sync-state " + (!online ? "is-offline" : "is-" + saveState), role: "status" },
+              h("i", { "aria-hidden": true }), sync))),
+        h("div", { className: "role-chip" }, h(Icon, { n: R(me.role).icon, size: 16 }), R(me.role).label))),
+    h("main", { className: "main gutter col", key: page, "data-page": page }, body),
+    h("nav", { className: "nav", "aria-label": "التنقل الرئيسي" },
+      h("div", { className: "nav-in col", style: { "--selected": NAV.findIndex(n => n.k === tab) } },
+        h("div", { className: "nav-slider", "aria-hidden": true }),
+        NAV.map(n => h("button", { type: "button", key: n.k, className: "nav-btn" + (tab === n.k ? " on" : ""),
+          "aria-current": tab === n.k ? "page" : undefined, onClick: () => goTab(n.k) },
+          h(Icon, { n: n.icon, size: 22, sw: tab === n.k ? 2.2 : 1.8 }), h("span", null, n.label))))),
+    memberId ? h(MemberSheet, { id: memberId, onClose: () => setMemberId(null) }) : null,
+    toast ? h("div", { className: "toast-wrap", key: toast.k },
+      h("div", { className: "toast" + (toast.kind === "warn" ? " warn" : ""), role: "status" },
+        h(Icon, { n: toast.kind === "warn" ? "AlertTriangle" : "CheckCircle2", size: 18 }), toast.text)) : null);
 }
 function Root() {
   const [splash, setSplash] = useState(true);

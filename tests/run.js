@@ -1,4 +1,4 @@
-// تشغيل: cd tests && npm i react@18.3.1 react-dom@18.3.1 lucide-react@0.263.1 playwright && node run.js
+// cd tests && npm i react@18.3.1 react-dom@18.3.1 playwright && node run.js
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 (async () => {
   const b = await chromium.launch(); const errs = []; let fails = 0;
@@ -53,11 +53,29 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const items = await p.locator('.menu-item').allInnerTexts();
   ok(!items.some(t => /نسخة احتياطية|سجل العمليات|إدارة الحسابات/.test(t)) && items.some(t => /تقرير الأسبوع/.test(t)), 'limited admin menu');
   p = await mk('full');
+  const iconsVisible = async () => p.evaluate(() => {
+    const buttons = [...document.querySelectorAll('button')].filter(el => el.getClientRects().length);
+    return buttons.every(el => el.innerText.trim() || el.querySelector('svg.soa-icon')?.getBoundingClientRect().width > 0)
+      && !document.querySelector('svg[data-icon="HelpCircle"]');
+  });
+  ok(await iconsVisible(), 'home icons rendered without Lucide global');
+  await p.click('.density');
+  ok(await p.locator('.compact .mcard').count() === 4, 'compact view');
+  await p.click('.density');
   await p.fill('#member-search', 'Ah med');
   ok(await p.locator('.mcard').count() === 1, 'name search ignores spaces');
+  await p.click('.directory-actions .btn');
+  await p.waitForSelector('[data-page="recruit"]');
+  await p.click('.header .back-action');
+  await p.waitForSelector('#member-search');
+  ok(await p.inputValue('#member-search') === 'Ah med', 'back restores search');
   await p.click('.search button');
   ok(await p.locator('.mcard').count() === 4, 'clear search restores all members');
   await p.click('.mcard:has-text("Ahmed")');
+  ok(await iconsVisible(), 'profile buttons have icons');
+  await p.click('.sheet button:has-text("تعديل السرقات")');
+  await p.click('.sheet-back');
+  ok(await p.locator('.profile-lead').count() === 1, 'editor back returns to member');
   await p.click('.sheet button:has-text("تعديل السرقات")');
   await p.fill('.sheet input', '7');
   await p.click('.sheet button:has-text("حفظ السرقات")');
@@ -68,12 +86,21 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.click('.nav-btn:has-text("السرقات")');
   await p.click('.list-row:has-text("Ahmed") .step.plus');
   ok(await p.inputValue('#st-a1') === '8', 'step increments once per click');
+  await p.click('.header .back-action');
+  await p.waitForSelector('#member-search');
+  await p.click('.metrics button:has-text("السرقات")');
+  ok(await p.inputValue('#st-a1') === '8', 'weekly draft survives navigation');
+  await p.click('.daynav button:first-child');
+  ok(await p.inputValue('#st-a1') === '', 'weekly draft isolated by week');
+  await p.click('.daynav button:last-child');
+  ok(await p.inputValue('#st-a1') === '8', 'week navigation restores draft');
   await p.click('.savebar .btn-gold');
   ok(await p.evaluate(() => Object.values(window.__data().stealing).some(row => row.a1 === 8)), 'weekly save');
   for (const width of [320, 390, 1280]) {
     await p.setViewportSize({width, height:800});
     for (const tab of [0,1,2,3,4]) {
       await p.locator('.nav-btn').nth(tab).click();
+      ok(await iconsVisible(), 'icon buttons visible on tab ' + tab);
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow ' + width + ' tab ' + tab);
     }
   }
