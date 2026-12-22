@@ -466,6 +466,18 @@ function useDraft(src, key, section) {
 function Splash({ onDone }) {
   const h = React.createElement;
   const [ready, setReady] = useState(false);
+  const [storm, setStorm] = useState(false);
+  const [impact, setImpact] = useState(false);
+  const player = useRef(null);
+  const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
+  const [{lite, canPlay}] = useState(() => {
+    const network = navigator.connection;
+    return {
+      lite: navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 ||
+        matchMedia("(max-width: 820px), (pointer: coarse)").matches || network?.effectiveType === "3g",
+      canPlay: !network?.saveData && !["2g","slow-2g"].includes(network?.effectiveType)
+    };
+  });
   const finish = () => {
     document.documentElement.classList.remove("booting");
     onDone();
@@ -475,7 +487,6 @@ function Splash({ onDone }) {
     if (motion.matches) { finish(); return; }
     let cancelled = false;
     const photo = new Image();
-    const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
     photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
     const timeout = setTimeout(finish, 1400);
     photo.decode().then(() => {
@@ -492,18 +503,59 @@ function Splash({ onDone }) {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const reveal = setTimeout(() => document.documentElement.classList.remove("booting"), 3100);
-    const end = setTimeout(finish, 3650);
-    return () => { clearTimeout(reveal); clearTimeout(end); };
+    const video = player.current;
+    let playing = false, stopped = false;
+    const timers = [];
+    const after = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const unboot = () => document.documentElement.classList.remove("booting");
+    const release = () => {
+      if (stopped || !video) return;
+      stopped = true;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
+    // A late or blocked movie must never extend the boot sequence.
+    if (video && video.canPlayType("video/mp4")) {
+      video.muted = true;
+      video.src = new URL(lite ? "assets/storm-lite.mp4" : "assets/storm.mp4", base).href;
+      after(1650, () => {
+        video.play().then(() => {
+          if (stopped || playing) return;
+          playing = true;
+          setStorm(true);
+          after(3400, () => setImpact(true));
+          after(4550, release);
+          after(5850, unboot);
+          after(6400, finish);
+        }).catch(release);
+      });
+    }
+    after(2470, () => { if (!playing) release(); });
+    after(3100, () => { if (!playing) unboot(); });
+    after(3650, () => { if (!playing) finish(); });
+    const hide = () => { if (document.hidden) finish(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      timers.forEach(clearTimeout);
+      release();
+    };
   }, [ready]);
-  return h("div", { className: "splash" + (ready ? " gate-playing" : "") },
+  const brand = () => h("div", {className:"gate-brand"}, h(Logo,{size:96}), h("strong",{dir:"ltr"},"SOA"));
+  return h("div", { className: "splash" + (ready ? " gate-playing" : "") +
+      (storm ? " storm-on" : "") + (impact ? " glass-hit" : "") + (lite ? " storm-lite" : "") },
     h("div", { className: "gate-wall", "aria-hidden":true },
       h("div", {className:"gate-frame"},
         h("div", {className:"gate-dust"}),
-        h("div", {className:"gate-brand"}, h(Logo,{size:96}), h("strong",{dir:"ltr"},"SOA")),
+        !storm && brand(),
         h("div", {className:"gate-leaf gate-left"}),
         h("div", {className:"gate-leaf gate-right"}),
         h("div", {className:"gate-light"}))),
+    canPlay && h("div", {className:"storm-scene","aria-hidden":true},
+      h("video",{ref:player,playsInline:true,muted:true,preload:"auto",disablePictureInPicture:true}),
+      storm && h("div",{className:"storm-glass"})),
+    storm && h("div",{className:"storm-sign","aria-hidden":true},brand()),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
 

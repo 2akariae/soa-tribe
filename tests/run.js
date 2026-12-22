@@ -3,6 +3,21 @@ const { chromium } = require('playwright'); const path = require('path'); const 
 (async () => {
   const b = await chromium.launch(); const errs = []; let fails = 0;
   const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+  const intro = await b.newPage({viewport:{width:390,height:800}});
+  await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
+  if (await intro.evaluate(()=>!!document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401E"'))) {
+    await intro.waitForSelector('.storm-on',{timeout:4500});
+    ok(await intro.evaluate(()=>document.querySelector('.storm-scene video').videoWidth===480),'mobile storm uses light clip');
+    await intro.waitForSelector('.glass-hit',{timeout:5000});
+    await intro.waitForFunction(()=>['.splash','.storm-sign','.storm-sign .gate-brand'].every(selector=>{
+      const node=document.querySelector(selector);
+      return node && +getComputedStyle(node).opacity>.85;
+    }),null,{timeout:3500});
+    ok(true,'emblem visible after the impact');
+  }
+  await intro.waitForSelector('.splash',{state:'detached',timeout:10000});
+  ok(await intro.locator('html.booting,video').count()===0,'intro releases player and reveals app');
+  await intro.close();
   const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
     p.on('pageerror', e => errs.push(m + ': ' + e.message));
     await p.goto('file://' + path.resolve(__dirname, 'index.html') + '#' + m);
