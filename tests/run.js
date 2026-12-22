@@ -98,12 +98,16 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.click('.sheet-back');
   await p.click('.mcard .mc-name:has-text("Aya")');
   ok(await p.locator('.owner-info').innerText().then(s => s.includes('Ahmed')), 'owner shows linked fake');
+  await p.click('.linked-profile:has-text("Ahmed")');
+  ok(await p.locator('.profile-name').innerText() === 'Ahmed', 'linked fake opens in profile');
+  await p.click('.sheet-back');
+  ok(await p.locator('.profile-name').innerText() === 'Aya', 'back returns to owner');
   await p.click('.sheet-back');
   await p.click('.mcard:has-text("Ahmed")');
-  await p.click('.owner-info button');
+  await p.click('.owner-info .btn');
   await p.click('.sheet button:has-text("إلغاء الربط فقط")');
   ok((await ahmed()).fake && !(await ahmed()).ownerId, 'unlink preserves fake flag');
-  await p.click('.owner-info button');
+  await p.click('.owner-info .btn');
   await p.fill('#owner-search', 'Aya');
   await p.click('.pick-item:has-text("Aya")');
   await p.click('.sheet .btn-gold');

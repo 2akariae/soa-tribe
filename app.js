@@ -315,7 +315,7 @@ window.addEventListener("popstate", () => {
   }
   if (window.__appBack) window.__appBack();
 });
-function Sheet({ title, onClose, children, back }) {
+function Sheet({ title, onClose, children, back, viewId }) {
   const closeRef = useRef(back || onClose);
   closeRef.current = back || onClose;
   const dialog = useRef(null);
@@ -359,7 +359,7 @@ function Sheet({ title, onClose, children, back }) {
   useEffect(() => {
     dialog.current.querySelector(".sheet-body").scrollTop = 0;
     dialog.current.focus({ preventScroll: true });
-  }, [title]);
+  }, [title, viewId]);
   const downOnBackdrop = useRef(false);
   return /* @__PURE__ */ React.createElement("div", { className: "sheet-wrap", onPointerDown: (e) => {
     downOnBackdrop.current = e.target === e.currentTarget;
@@ -763,6 +763,14 @@ function OwnerPicker({ member, members, save }) {
 }
 function MemberSheet({ id, onClose }) {
   const { db, me, mutate, notify } = useApp();
+  const [trail, setTrail] = useState([]);
+  const visit = next => {
+    setKickReason("");
+    const path = [id, ...trail];
+    const index = path.indexOf(next);
+    setTrail(index < 0 ? [...trail, next] : path.slice(1, index + 1));
+  };
+  const previous = trail.length ? () => visit(trail.length > 1 ? trail[trail.length - 2] : id) : onClose;
   const [mode, setMode] = useState("view");
   const [form, setForm] = useState({});
   const [kickReason, setKickReason] = useState("");
@@ -771,7 +779,14 @@ function MemberSheet({ id, onClose }) {
   const [pm, setPm] = useState([]);
   const [busy, setBusy] = useState(false);
   const [cred, setCred] = useState(null);
-  const m = db.members.find((x) => x.id === id);
+  const currentId = trail.length ? trail[trail.length - 1] : id;
+  const m = db.members.find((x) => x.id === currentId);
+  useEffect(() => {
+    if (!m) {
+      setMode("view");
+      previous();
+    }
+  }, [currentId, !!m]);
   if (!m) return null;
   const t = todayKey(), wk = currentWeekKey();
   const pts = db.activity[wk] ? db.activity[wk][m.id] : void 0;
@@ -894,7 +909,7 @@ function MemberSheet({ id, onClose }) {
       removeFromRoster(n, m.id);
     }, `حذف سجل العضو ${m.name} (خطأ إدخال)`);
     notify("حُذف سجل العضو");
-    onClose();
+    previous();
   };
   const kick = () => {
     const r = kickReason.trim() || "غير محدد";
@@ -903,7 +918,7 @@ function MemberSheet({ id, onClose }) {
       n.kicks.unshift({ id: uid(), name: m.name, weid: m.weid, reason: r, date: todayKey(), by: me.name });
     }, `طرد العضو ${m.name} (${r})`);
     notify(`نُقل ${m.name} إلى قائمة الطرد`);
-    onClose();
+    previous();
   };
   if (mode === "rank") return /* @__PURE__ */ React.createElement(Sheet, { title: cred ? "تم إنشاء الحساب" : "الرتبة والصلاحية", onClose: () => { setCred(null); setMode("view"); } }, cred ? /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: "note warn" }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "انسخ البيانات الآن وسلّمها لـ ", m.name, ". لن تظهر كلمة المرور مرة أخرى.")), /* @__PURE__ */ React.createElement("div", { className: "card", style: { paddingBlock: 4 } }, /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "الصلاحية"), /* @__PURE__ */ React.createElement("span", null, (cred.role === "leader" ? "الرئيس" : permsLabel(cred.perms)))), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "معرّف WePlay"), /* @__PURE__ */ React.createElement("span", { className: "mono" }, cred.weid)), /* @__PURE__ */ React.createElement("div", { className: "kv" }, /* @__PURE__ */ React.createElement("span", null, "كلمة المرور"), /* @__PURE__ */ React.createElement("span", { className: "mono" }, cred.password))), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Copy", className: "btn-block", onClick: () => copyText(`المعرّف: ${cred.weid}\nكلمة المرور: ${cred.password}`, notify) }, "نسخ بيانات الدخول"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-block", onClick: () => { setCred(null); setMode("view"); } }, "تم")) : /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldCheck", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "\u0627\u0644\u0631\u062A\u0628\u0629 \u0647\u064A \u0645\u0648\u0642\u0639\u0647 \u0641\u064A \u0627\u0644\u0642\u0628\u064A\u0644\u0629. \u0623\u0645\u0627 \xAB\u062D\u0633\u0627\u0628 \u0645\u0633\u0624\u0648\u0644\xBB \u0641\u064A\u0639\u0637\u064A\u0647 \u062F\u062E\u0648\u0644\u0627\u064B \u0644\u0644\u062A\u0637\u0628\u064A\u0642 \u0628\u0627\u0644\u0645\u0647\u0627\u0645 \u0627\u0644\u062A\u064A \u062A\u062E\u062A\u0627\u0631\u0647\u0627.")), /* @__PURE__ */ React.createElement(Field, { label: "\u0627\u0644\u0631\u062A\u0628\u0629" }, /* @__PURE__ */ React.createElement("select", { id: "rk-rank", className: "input", value: rk, onChange: (e) => setRk(e.target.value) }, RANKS.map((r) => /* @__PURE__ */ React.createElement("option", { key: r }, r)))), /* @__PURE__ */ React.createElement("label", { className: `perm-full ${ar ? "on" : ""}`, style: { cursor: "pointer" } }, /* @__PURE__ */ React.createElement(Icon, { n: "Shield", size: 20 }), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, "\u062D\u0633\u0627\u0628 \u0645\u0633\u0624\u0648\u0644"), /* @__PURE__ */ React.createElement("small", null, "\u064A\u062F\u062E\u0644 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0648\u064A\u062A\u062D\u0643\u0645 \u0641\u064A\u0645\u0627 \u062A\u062E\u062A\u0627\u0631\u0647")), /* @__PURE__ */ React.createElement("input", { id: "rk-role", type: "checkbox", checked: !!ar, onChange: (e) => {
     setAr(e.target.checked ? "admin" : "");
@@ -916,7 +931,7 @@ function MemberSheet({ id, onClose }) {
   const stat = (icon, label, value) => h("div", null,
     h(Icon, { n: icon, size: 18 }), h("strong", null, value), h("small", null, label));
   const canReset = can.steal(me) && steal > 0;
-  return h(Sheet, { title: "بطاقة العضو", onClose },
+  return h(Sheet, { title: "بطاقة العضو", onClose, back:previous, viewId:m.id },
     h("div", { className: "profile-lead" },
       h("div", { className: "avatar" }, isL ? h(Icon, { n: "Crown", size: 26 }) : initial(m.name)),
       h("div", { className: "flex-fill" },
@@ -930,9 +945,12 @@ function MemberSheet({ id, onClose }) {
       validId(m.weid) ? h("button", { type: "button", className: "copy-id", "aria-label": "نسخ المعرّف " + m.weid,
         onClick: () => copyText(m.weid, notify) }, h(Icon, { n: "Copy", size: 16 }), h(IdText, { id: m.weid })) : h(IdText, { id: m.weid })),
     (m.fake || linked.length > 0) && h("div", { className:"card owner-info" },
-      h("strong", {className:"t-gold"}, m.fake ? "الحساب الأصلي" : "الحسابات الوهمية المرتبطة"),
+      h("strong", {className:"t-gold"}, m.fake ? "الحساب الأصلي" : "الحسابات الوهمية المرتبطة (" + linked.length + ")"),
       (m.fake ? (owner ? [owner] : []) : linked).map(x =>
-        h("div", {className:"kv", key:x.id}, h("bdi", null, x.name), h(IdText, {id:x.weid}))),
+        h("button", {type:"button", className:"pick-item linked-profile", key:x.id, onClick:()=>visit(x.id)},
+          h("span", {className:"pick-avatar", "aria-hidden":true}, initial(x.name)),
+          h("span", {className:"pick-label"}, h("bdi", null, x.name), h(IdText, {id:x.weid})),
+          h(Icon, {n:"ChevronLeft", size:18}))),
       m.fake && !owner && h("span", {className:"sub"}, "لم يُحدّد بعد"),
       m.fake && canEdit && !isL && h(Btn, {icon:"Search", onClick:()=>setMode("owner")}, owner ? "تغيير الحساب الأصلي" : "اختيار الحساب الأصلي")),
     h("div", { className: "profile-stats" },
