@@ -1301,10 +1301,8 @@ function RotationPanel() {
         notify("تغيّرت القائمة أو بدأت الدورة على جهاز آخر", "warn");
         return;
       }
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        setSpin(true);
-        timer.current = setTimeout(() => setSpin(false), 8000);
-      }
+      setSpin(true);
+      timer.current = setTimeout(() => setSpin(false), 12000);
     } catch (error) {
       setSpin(false);
       notify(window.FB.errMsg(error), "warn");
@@ -1331,14 +1329,15 @@ function RotationPanel() {
         h("p", null, "لكل عضو دور واحد. تُحدَّد مقاعد الأولوية قبل البدء ويُرتَّب باقي المشاركين عشوائياً."),
         h("p", null, "كل سبت 21:00 بتوقيت المغرب، من لم يبلغ 1,500 نقطة يتراجع مرتبة إذا وُجد مؤهّل بعده. يأخذ أول مؤهّل دور الأسبوع.")),
       spin ? h("div", {className:"turn-stage", "aria-hidden":true},
-        h("div",{className:"view-clock"},h("b",null,remaining.length))) :
+        h("div",{className:"view-clock"},h("b",null,remaining.length),
+          [3,2,1].map((n,i)=>h("i",{className:"roll-digit",key:n,style:{"--beat":i}},n))),
+        h("span",{className:"roll-sparks"}),h("span",{className:"roll-gem"})) :
         active ? h("div", { className: "turn-count" }, h("b", null, remaining.length), "في الانتظار") :
         h(TurnWheel, { members: selected.filter(id => !pins.some(p => p.id === id)).map(id => byId.get(id)) })),
     spin ? h("div",{className:"turn-show"},
       h("div",{className:"show-caption",role:"status"},"عرض ترتيب المشاركين"),
       h("div",{className:"show-first"},h("small",null,"أول الصف"),h("bdi",null,remaining[0]?.name)),
-      h("div",{className:"show-progress"}),
-      h(Btn,{className:"turn-skip",onClick:()=>{clearTimeout(timer.current);setSpin(false);}},"عرض الترتيب الآن")) :
+      h("div",{className:"show-progress"})) :
     h(React.Fragment, null,
       last && h("section", { className:"card" }, h("div", { className:"sub" }, "آخر دور · أسبوع ", fmtFull(last.week)),
         h("strong", { className:"t-gold" }, last.member ? last.member.name + " · " + last.member.weid : "لم يتأهل أحد")),

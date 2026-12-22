@@ -1019,7 +1019,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .turn-edit .turn-apply:not(:disabled){color:#211910;background:linear-gradient(125deg,#ffdda0,#dba864)}
 .turn-panel{scroll-margin-top:88px}
 
-/* Eight-second reveal. The saved queue never changes during playback. */
+/* Timed reveal. The saved queue never changes during playback. */
 .turn-show[hidden],.view-hero [hidden]{display:none}
 .turn-show{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-items:center;text-align:center;width:100%;gap:18px}
 .show-caption,.show-first{grid-area:1/1;min-height:76px;display:grid;align-content:center;color:#ffe4af;font-size:19px;font-weight:600}
@@ -1034,21 +1034,72 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .view-clock::after{content:"";position:absolute;inset:14%;border-radius:50%;border:1px solid #f1cb8366;background:repeating-conic-gradient(#b7a1dd42 0deg 1deg,transparent 1deg 15deg),conic-gradient(from 0deg,#342545,#9767bc,#302141 22%,#ebc689 28%,#362447 33%,#211730 72%,#74539a);z-index:-1}
 .view-clock b{width:51%;aspect-ratio:1;display:grid;place-items:center;border:1px solid #ffd58d;border-radius:50%;background:radial-gradient(ellipse at 50% 10%,#423447,#100e1c 78%);box-shadow:0 0 0 5px #18132199,0 0 25px #000a,inset 0 0 14px #fccf7526;font-size:clamp(23px,7vw,35px)}
 .turn-live .turn-stage,.revealing .turn-stage{width:min(70vw,36dvh,306px)}
+
+.turn-show,.turn-stage{--roll-time:12s}
+.roll-digit,.roll-gem,.roll-sparks{position:absolute;pointer-events:none;display:none}
+:is(.turn-live,.revealing) .roll-gem{
+ display:block;top:1.5%;left:calc(50% - 7px);width:14px;height:14px;rotate:45deg;
+ border:1px solid #fff2b7;background:linear-gradient(135deg,#fff9dd,#e5a349 46%,#fff2c5 52%,#c98741);
+ box-shadow:0 0 0 4px #241929,0 0 17px #ffcc67
+}
+:is(.turn-live,.revealing) .view-clock b{font-variant-numeric:tabular-nums}
+:is(.turn-live,.revealing) .view-clock{background:radial-gradient(circle at 50% 45%,#67477a,#251b32 65%,#110f1e)}
+:is(.turn-live,.revealing) .turn-stage::before{
+ background:conic-gradient(transparent 65%,#ffe7b13d 84%,#fff0c7 98%,transparent 99%),repeating-conic-gradient(#f6da98aa 0 1deg,transparent 1deg 6deg)
+}
 @media(prefers-reduced-motion:no-preference){
- :is(.turn-live,.revealing) .turn-stage{animation:stage-rise 8s ease both}
- :is(.turn-live,.revealing) .turn-stage::before{animation:outer-pass 8s ease both;background:conic-gradient(transparent 68%,#ffe7b13d 84%,#fff0c7 98%,transparent 99%),repeating-conic-gradient(#f6da98aa 0 1deg,transparent 1deg 6deg)}
- :is(.turn-live,.revealing) .turn-stage::after{animation:orbit-glow 8s ease both}
- :is(.turn-live,.revealing) .view-clock::before{animation:disc-turn 8s both}
- :is(.turn-live,.revealing) .view-clock::after{animation:disc-turn 8s both;animation-direction:normal;scale:-1 1}
- .show-caption{animation:caption-out 8s both}
- .show-first{animation:place-in 8s both}
- .show-progress::after{animation:track-time 8s linear both}
- @keyframes stage-rise{0%{transform:scale(.76);opacity:.2}12%,57%{transform:scale(1);opacity:1}69%{transform:scale(1.055)}82%,100%{transform:scale(.96)}}
- @keyframes outer-pass{0%{transform:rotate(0)}70%,100%{transform:rotate(-275deg)}}
- @keyframes orbit-glow{0%{transform:rotate(-90deg)}68%{transform:rotate(540deg);box-shadow:0 0 52px #ffce7399,inset 0 0 30px #ffd68366}85%,100%{transform:rotate(540deg)}}
- @keyframes disc-turn{0%{transform:rotate(0);animation-timing-function:cubic-bezier(.5,0,.75,.5)}22%{transform:rotate(160deg);animation-timing-function:cubic-bezier(.22,.52,.47,1)}70%,100%{transform:rotate(1080deg)}}
- @keyframes caption-out{0%,59%{opacity:1}66%,100%{opacity:0}}
- @keyframes place-in{0%,66%{opacity:0;transform:translateY(13px) scale(.92)}74%,100%{opacity:1;transform:none}}
+ :is(.turn-live,.revealing) .roll-digit{
+   display:grid;place-items:center;inset:24%;border-radius:50%;font:600 clamp(34px,10vw,48px)/1 Georgia,serif;
+   color:#fff2ce;text-shadow:0 0 18px #ffc269aa;background:radial-gradient(circle,#392744,#151220 75%);
+   border:1px solid #ffc77199;animation:roll-beat .96s cubic-bezier(.2,.75,.3,1) calc(var(--beat) * .96s) both
+ }
+ :is(.turn-live,.revealing) .roll-sparks{
+   display:block;inset:-11%;border-radius:50%;background:repeating-conic-gradient(from 5deg,#ffdc96 0deg .7deg,transparent .8deg 13deg);
+   mask:radial-gradient(closest-side,transparent 82%,black 91%,transparent 100%);animation:roll-sparks var(--roll-time) both
+ }
+ :is(.turn-live,.revealing) .view-clock b{animation:hub-arrive var(--roll-time) both}
+ :is(.turn-live,.revealing) .turn-stage{animation:stage-rise var(--roll-time) ease both}
+ :is(.turn-live,.revealing) .turn-stage::before{animation:outer-pass var(--roll-time) both}
+ :is(.turn-live,.revealing) .turn-stage::after{animation:orbit-glow var(--roll-time) both}
+ :is(.turn-live,.revealing) .view-clock::before{animation:disc-turn var(--roll-time) both}
+ :is(.turn-live,.revealing) .view-clock::after{animation:inner-turn var(--roll-time) both}
+ .show-caption{animation:caption-out var(--roll-time) both}
+ .show-first{animation:place-in var(--roll-time) both}
+ .show-progress::after{animation:track-time var(--roll-time) linear both}
+ @keyframes roll-beat{
+  0%{opacity:0;transform:scale(.65)}18%{opacity:1;transform:scale(1.04)}
+  62%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.24)}
+ }
+ @keyframes hub-arrive{
+  0%,23%{opacity:0;transform:scale(.8)}28%,73%{opacity:1;transform:none}
+  79%{box-shadow:0 0 40px #f8cb77ac;transform:scale(1.09)}88%,100%{transform:none}
+ }
+ @keyframes stage-rise{
+  0%{transform:scale(.8);opacity:.25}7%,21%{transform:scale(.94);opacity:1}
+  32%,67%{transform:scale(1)}77%{transform:scale(1.05)}87%,100%{transform:scale(.96)}
+ }
+ @keyframes outer-pass{0%{transform:rotate(0)}24%{transform:rotate(-48deg)}81%,100%{transform:rotate(-540deg)}}
+ @keyframes orbit-glow{
+  0%{transform:rotate(-90deg)}23%{transform:rotate(60deg)}
+  77%{transform:rotate(720deg);box-shadow:0 0 55px #ffce7399,inset 0 0 30px #ffd68366}
+  93%,100%{transform:rotate(720deg)}
+ }
+ @keyframes disc-turn{
+  0%{transform:rotate(0)}22%{transform:rotate(-22deg);animation-timing-function:cubic-bezier(.55,0,.8,.55)}
+  38%{transform:rotate(310deg);animation-timing-function:cubic-bezier(.26,.62,.38,1)}
+  78%,100%{transform:rotate(1440deg)}
+ }
+ @keyframes inner-turn{
+  0%{transform:rotate(0)}22%{transform:rotate(40deg);animation-timing-function:cubic-bezier(.52,0,.78,.55)}
+  38%{transform:rotate(-220deg);animation-timing-function:cubic-bezier(.3,.72,.43,1)}
+  78%,100%{transform:rotate(-1080deg)}
+ }
+ @keyframes roll-sparks{
+  0%,21%,31%,73%,88%,100%{opacity:0;transform:scale(.83)}
+  26%,78%{opacity:.95;transform:scale(.97)}30%,87%{opacity:0;transform:scale(1.13)}
+ }
+ @keyframes caption-out{0%,71%{opacity:1}76%,100%{opacity:0}}
+ @keyframes place-in{0%,76%{opacity:0;transform:translateY(14px) scale(.9)}82%{opacity:1;transform:scale(1.045)}86%,100%{opacity:1;transform:none}}
  @keyframes track-time{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 }
-@media(prefers-reduced-motion:reduce){.show-caption{display:none}}
+@media(prefers-reduced-motion:reduce){.show-first,.show-progress{display:none}}

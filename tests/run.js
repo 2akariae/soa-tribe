@@ -122,8 +122,8 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.click('.turn-apply');
   await p.click('.turn-start');
   await p.waitForSelector('.turn-live');
-  await p.click('.turn-skip');
-  await p.waitForSelector('.turn-index');
+  ok(await p.locator('.turn-skip,.turn-show button').count() === 0, 'no skip button during reveal');
+  await p.waitForSelector('.turn-index', {timeout:15000});
   ok(await p.evaluate(() => window.__data().rotation.order.slice().sort().join() === 'a1,a2'), 'only selected members have turns');
   ok(await p.locator('.turn-start').count() === 0, 'running schedule requires reset before redraw');
   ok(await p.evaluate(() => window.__data().rotation.queue[1] === 'a2'), 'reserved second place');

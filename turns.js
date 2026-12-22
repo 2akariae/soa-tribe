@@ -24,10 +24,12 @@ function render() {
   el("names").replaceChildren(list);
 }
 function show(data, replay = false) {
-  clearTimeout(timer);
   current = data;
+  if (timer && data?.phase === "running") return;
+  clearTimeout(timer);
+  timer = null;
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const reveal = (replay || phase === "waiting") && data?.phase === "running" && motion;
+  const reveal = (replay || phase === "waiting") && data?.phase === "running";
   phase = data?.phase || "closed";
   rows = data?.names || [];
   const live = phase === "running";
@@ -35,16 +37,18 @@ function show(data, replay = false) {
   el("week").textContent = live ? "أسبوع " + data.week : "";
   el("results").hidden = true;
   el("first").textContent = rows[0] || "";
-  el("play").hidden = !live || !motion;
+  el("play").hidden = true;
+  el("play").onclick = null;
   el("presentation").hidden = !reveal;
   el("status").hidden = reveal;
   document.body.classList.toggle("revealing", reveal);
   render();
   const ready = () => {
-    clearTimeout(timer);
+    timer = null;
+    if (current !== data) return show(current);
     el("presentation").hidden = true;
     el("status").hidden = false;
-    el("play").textContent = "إعادة العرض";
+    el("play").hidden = !live || !motion;
     el("play").onclick = () => show(current,true);
     document.body.classList.remove("revealing");
     el("status").textContent = live ? "ترتيب الانتظار" : phase === "waiting" ?
@@ -53,9 +57,7 @@ function show(data, replay = false) {
   };
   if (reveal) {
     el("status").textContent = "جارٍ عرض الترتيب…";
-    el("play").textContent = "عرض الترتيب الآن";
-    el("play").onclick = ready;
-    timer = setTimeout(ready, 8000);
+    timer = setTimeout(ready, 12000);
   } else ready();
 }
 el("find").addEventListener("input", render);
