@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
   {
     await intro.waitForSelector('.storm-on',{timeout:4500});
-    ok(await intro.evaluate(()=>document.querySelector('.gate-frame canvas.storm-scene').width===300 && !document.querySelector('video')),'mobile storm stays inside the gate');
+    ok(await intro.evaluate(()=>document.querySelector('.gate-frame canvas.storm-scene').width===128 && !document.querySelector('video')),'mobile smoke renderer stays inside the gate');
     await intro.waitForSelector('.glass-hit',{timeout:5000});
     ok(await intro.locator('canvas.glass-facets').count()===1,'3D glass overlay mounted');
     await intro.waitForFunction(()=>['.splash','.storm-sign','.storm-sign .gate-brand'].every(selector=>{

@@ -463,152 +463,115 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
-// The funnel is drawn in door coordinates. Project each orbit onto the
-// opening, drawing the far half before the dust and the near half after it.
+// Integrate smoke density through the funnel. The rotating 3D noise field
+// carries the streaks around the near and far sides of the condensation.
 function animateVortex(canvas, lite) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const W = 360, H = 900;
-  canvas.width = lite ? 300 : 480;
-  canvas.height = canvas.width * H / W;
-  ctx.scale(canvas.width/W, canvas.height/H);
-  const {sin,cos,random,PI} = Math;
-  const clamp = v => Math.max(0,Math.min(1,v));
-  const ease = v => { const x=clamp(v); return x*x*(3-2*x); };
-  const tau = PI*2;
-  const motes = Array.from({length:lite?360:700},()=>({
-    angle:random()*tau, age:random(), speed:.24+random()*.37,
-    spread:random(), size:.44+random()**4*2.6
-  }));
-  // Reuse small translucent sprites instead of blurring the canvas each frame.
-  function sprite(color) {
-    const img = document.createElement("canvas");
-    img.width=img.height=64;
-    const c=img.getContext("2d"), g=c.createRadialGradient(32,32,0,32,32,32);
-    g.addColorStop(0,color+"ff");g.addColorStop(.38,color+"7a");g.addColorStop(1,color+"00");
-    c.fillStyle=g;c.fillRect(0,0,64,64);
-    return img;
+  const w=lite?128:184, h=Math.round(w*2.5);
+  canvas.width=w;canvas.height=h;
+  const frame=ctx.createImageData(w,h), pixels=frame.data;
+  let seed=8347;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  const table=new Float32Array(32768);
+  for(let i=0;i<table.length;i++)table[i]=random();
+  function noise(x,y,z) {
+    let ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z);
+    x-=ix;y-=iy;z-=iz;
+    x=x*x*(3-2*x);y=y*y*(3-2*y);z=z*z*(3-2*z);
+    const a=ix&31,b=(ix+1)&31,c=(iy&31)*32,d=((iy+1)&31)*32,e=(iz&31)*1024,f=((iz+1)&31)*1024;
+    return ((table[e+c+a]*(1-x)+table[e+c+b]*x)*(1-y)+(table[e+d+a]*(1-x)+table[e+d+b]*x)*y)*(1-z)
+      +((table[f+c+a]*(1-x)+table[f+c+b]*x)*(1-y)+(table[f+d+a]*(1-x)+table[f+d+b]*x)*y)*z;
   }
-  const haze=sprite("#ac744a"), gold=sprite("#ff952e"), core=sprite("#fff3bc"), shadow=sprite("#100e14");
-  function puff(img,x,y,rx,ry,alpha) {
-    ctx.globalAlpha=clamp(alpha);
-    ctx.drawImage(img,x-rx,y-ry,rx*2,ry*2);
-  }
-  let last=-100, slow=0, sparse=false, frameId, drift=0, target=0;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const smooth=v=>{const x=clamp(v);return x*x*(3-2*x);};
+  const fragments=Array.from({length:lite?100:180},()=>[random(),random(),random(),random()]);
+  let raf,last=-100,sparse=false,slow=0,drift=0,target=0;
   const start=performance.now();
-  const steer=e=>{target=clamp(e.clientX/window.innerWidth)*2-1;};
-  if (!lite) window.addEventListener("pointermove",steer);
+  const steer=e=>{target=clamp(e.clientX/innerWidth)*2-1;};
+  if(!lite)window.addEventListener("pointermove",steer);
   function draw(now) {
     const elapsed=now-start;
-    if (elapsed>3480) return;
-    frameId=requestAnimationFrame(draw);
-    if (elapsed-last<(sparse?46:lite?30:20)) return;
-    if (last>=0 && elapsed-last>55 && ++slow>=4) sparse=true;
+    if(elapsed>3480)return;
+    raf=requestAnimationFrame(draw);
+    if(elapsed-last<(sparse?62:lite?38:28))return;
+    const before=performance.now();
     last=elapsed;
-    drift+=(target-drift)*.09;
-    const t=elapsed/1000, rise=ease(t/.98), pull=ease((t-2.94)/.46);
-    const spin=t*5.3+t*t*.72+pull*3.8, strength=1-pull;
-    const floor=804-412*pull, height=665*(.14+.86*rise)*strength;
-    const axis=q=>180-13*pull+strength*(sin(q*6.7+t*2.6)*24+sin(q*11-t*3)*7+drift*44*q);
-    const radius=q=>strength*(10+34*q+90*q**3+24*(1-q)**12)*(1+.065*sin(20*q-spin));
-    ctx.clearRect(0,0,W,H);
-    ctx.globalCompositeOperation="source-over";
-    puff(gold,180,810,174,34,.64*strength);
-    puff(core,axis(0),805,78,7,.94*strength);
-    const strands=sparse?24:lite?42:68;
-    ctx.lineCap="round";
-    for(let side=0;side<2;side++){
-      // Tapered trails follow the helical current; the lower orbits run faster.
-      ctx.globalCompositeOperation="lighter";
-      for(let i=0;i<strands;i++){
-        const m=motes[i], q=(m.age+t*m.speed*.6)%1;
-        const a=spin*(1.22-q*.5)+q*14+m.angle;
-        if ((sin(a)>0)!==!!side) continue;
-        const length=1.25+2.3*m.spread;
-        const light=i%5===0;
-        ctx.strokeStyle=light?"#ffe1a0":i%2?"#ef903b":"#c29067";
-        ctx.globalAlpha=(light ? .71 : .26)*strength*sin(PI*q)**.45*(side ? 1 : .46);
-        ctx.lineWidth=light?1.35:.74;
-        ctx.beginPath();
-        for(let k=0;k<=19;k++){
-          const v=k/19-.5,b=a+v*length, level=clamp(q+v*.078);
-          const r=radius(level)*(.7+m.spread*.51);
-          ctx.lineTo(axis(level)+r*cos(b),floor-level*height+r*.18*sin(b));
+    drift+=(target-drift)*.06;
+    const t=elapsed*.001, grow=smooth(t/.85), collapse=smooth((t-3.02)/.38), strength=1-collapse;
+    const floor=.9-.46*collapse, height=(.57+.27*grow)*strength;
+    const spin=t*4.3+collapse*4;
+    const steps=sparse?11:lite?16:20;
+    pixels.fill(0);
+    for(let j=0;j<h;j++) {
+      const y=j/h,q=clamp((floor-y)/Math.max(.03,height));
+      const center=.5+strength*(.043*Math.sin(q*5.8+t*.9)+.013*Math.sin(q*13-t*2.2)+drift*.04*q);
+      const radius=(.025+.046*q+.22*q*q*q)*strength;
+      const angle=spin*(1.4-q*.67)+q*7.4, co=Math.cos(angle),si=Math.sin(angle);
+      const skirtHeight=.068+.04*grow,skirtWidth=(.12+.2*grow)*strength;
+      for(let i=0;i<w;i++) {
+        const x=i/w,tx=(x-center)/Math.max(.008,radius);
+        let opacity=0,r=0,g=0,b=0;
+        if(Math.abs(tx)<1.7 && y<floor+.02 && y>floor-height-.06) {
+          const curl=noise(tx*1.5+7,q*9+t*.7,2)-.5;
+          const edge=1.14+.22*curl;
+          for(let k=0;k<steps;k++) {
+            const z=1.5-k*3/(steps-1),dist=Math.sqrt(tx*tx+z*z);
+            if(dist>edge+.17)continue;
+            const ax=tx*co-z*si, az=z*co+tx*si;
+            const n=noise(ax*2.4+12,q*32+t*2.8,az*2.4+7);
+            const fine=noise(ax*6.8+6,q*84+t*7,az*6.8+17);
+            const density=clamp((edge-dist+(n-.5)*.72+(fine-.5)*.24)*2.2);
+            const a=(1-opacity)*density*(sparse?.7:.5)*smooth((floor-y)/.045)*smooth((y-floor+height+.03)/.09)*grow;
+            const light=clamp(.42+tx*.48+z*.07+(n-.5)*.35);
+            const streak=(n-.5)*33+(fine-.5)*17;
+            const tone=29+98*light+streak+19*(1-density);
+            r+=a*(tone+13);g+=a*(tone+8);b+=a*(tone+1);
+            opacity+=a;
+            if(opacity>.985)break;
+          }
         }
-        ctx.stroke();
-      }
-      if (!side) {
-        ctx.globalCompositeOperation="source-over";
-        for(let i=0;i<=64;i++){
-          const q=i/64, r=radius(q), x=axis(q), y=floor-q*height;
-          puff(shadow,x,y,r*1.25,35+r*.32,.78*strength);
-          puff(haze,x+r*.41*sin(spin-q*19),y,r*1.32,25+r*.29,.3*strength);
+        const dx=(x-(.5+strength*.043*Math.sin(t*.9)))/Math.max(.04,skirtWidth);
+        const dy=(floor-y)/skirtHeight;
+        if(Math.abs(dx)<1.65 && dy>-.34 && dy<1.8) {
+          const a=Math.atan2(dy*.7,dx),rr=Math.sqrt(dx*dx+dy*dy*.65);
+          const swirl=noise(Math.cos(a-spin*.67)*rr*2+8,Math.sin(a-spin*.67)*rr*2+8,t*.5);
+          const detail=noise(dx*7+t*.8,dy*8-t*2,4);
+          const d=clamp((1.2-rr+(swirl-.5)*1.1+(detail-.5)*.37)*1.65)*smooth((dy+.29)*4)*strength*grow*.84;
+          const color=88+swirl*57+detail*20;
+          // Dust is nearer to the camera than the funnel.
+          r=r*(1-d)+(color+17)*d;g=g*(1-d)+(color-8)*d;b=b*(1-d)+(color-38)*d;
+          opacity=opacity*(1-d)+d;
         }
-      }
-      ctx.globalCompositeOperation="lighter";
-      // Sweep the filaments tightly at the base, then widen at the crown.
-      for(let strand=0;strand<3;strand++){
-        const steps=sparse?96:156;
-        ctx.beginPath();
-        for(let j=0;j<=steps;j++){
-          const q=j/steps, a=spin+strand*1.34-q*(69-19*q)+sin(q*9+t+strand)*.78;
-          const r=radius(q)*(1.08-strand*.135+.1*sin(q*31+t*4+strand));
-          const x=axis(q)+r*cos(a),y=floor-q*height+.165*r*sin(a);
-          if((sin(a)>0)===!!side) ctx.lineTo(x,y);
-          else ctx.moveTo(x,y);
-        }
-        ctx.globalAlpha=strength*(side ? .75 : .19)*(1-strand*.23);
-        ctx.lineWidth=4;
-        ctx.strokeStyle="rgba(236,129,26,.17)";
-        ctx.stroke();
-        ctx.lineWidth=strand ? .84 : 1.36;
-        ctx.strokeStyle=strand ? "#e78b41" : "#ffda87";
-        ctx.stroke();
-      }
-      const count=sparse?185:motes.length;
-      for(let i=0;i<count;i++){
-        const m=motes[i],q=(m.age+t*m.speed)%1;
-        const a=spin*(1.3-.63*q)+q*12+m.angle,z=sin(a);
-        if ((z>0)!==!!side) continue;
-        const loose=i%4===0;
-        const r=radius(q)*(.64+m.spread*.55)+(loose?100*m.spread*strength:0);
-        const x=axis(q)+cos(a)*r,y=floor-q*height+z*r*.19;
-        const alpha=clamp((1-q)*9)*strength*(.61+z*.36);
-        if(i%6===0){
-          puff(haze,x,y,r*.38+19,8+r*.12,alpha*.25);
-        }else{
-          ctx.globalAlpha=alpha;
-          ctx.fillStyle=loose?"#e79b49":"#ffe2a3";
-          ctx.fillRect(x,y,m.size*(1+Math.abs(z)*2),m.size);
-          if(m.size>2.2) puff(gold,x,y,10,6,alpha*.7);
-        }
+        if(opacity<.003)continue;
+        const edgeFade=smooth(x/.065)*smooth((1-x)/.065)*strength;
+        const idx=(j*w+i)*4;
+        pixels[idx]=r/Math.max(.001,opacity);pixels[idx+1]=g/Math.max(.001,opacity);pixels[idx+2]=b/Math.max(.001,opacity);
+        pixels[idx+3]=opacity*255*edgeFade;
       }
     }
-    // Wind lifts a lower, wider skirt of dust from the threshold.
-    for(let i=0;i<(sparse?32:68);i++){
-      const m=motes[i],q=(m.age+t*m.speed*1.6)%1,a=m.angle+spin*.78;
-      const r=142*(1-q)**2+14;
-      puff(haze,axis(0)+r*cos(a),floor-42*q+sin(a)*r*.14,34+12*m.spread,11+16*q,.24*strength*sin(q*PI));
+    ctx.putImageData(frame,0,0);
+    ctx.globalAlpha=strength*grow;
+    for(const [age,angle,size,speed] of fragments) {
+      const life=(age+t*(.37+speed*.25))%1,a=angle*6.283+spin*(1.4-life*.6);
+      const q=life*.62,rad=(.04+.14*(1-life))*(.8+size)*strength;
+      const x=.5+strength*.043*Math.sin(q*5.8+t*.9)+Math.cos(a)*rad;
+      const y=floor-q*height+Math.sin(a)*rad*.24;
+      ctx.globalAlpha=Math.sin(life*Math.PI)*strength*.76;
+      ctx.fillStyle=size>.91?"#bdad88":"#28251f";
+      const d=.45+size*size*1.3;
+      ctx.fillRect(x*w,y*h,d,d*(.35+speed*.8));
     }
-    puff(gold,167,floor-height*.6,112,130,pull*.88);
-    puff(core,167,floor-height*.6,115,11,pull);
-    puff(core,167,floor-height*.6,28,28,pull);
-    // Carry the funnel's warm light into the exact point of impact.
-    if (pull>.01) {
-      ctx.globalCompositeOperation="lighter";
-      ctx.globalAlpha=pull*.74;
-      ctx.strokeStyle="#ffe5aa";
-      ctx.lineWidth=1.2;
-      ctx.beginPath();
-      ctx.ellipse(167,392,12+44*(1-pull),5+18*(1-pull),spin,0,tau);
-      ctx.stroke();
+    if(collapse>.04) {
+      const flash=ctx.createRadialGradient(w*.461,h*.423,0,w*.461,h*.423,w*.22);
+      flash.addColorStop(0,"rgba(255,220,161,"+collapse*.75+")");
+      flash.addColorStop(1,"rgba(223,167,84,0)");
+      ctx.globalAlpha=1;ctx.fillStyle=flash;ctx.fillRect(0,0,w,h);
     }
+    if(performance.now()-before>28 && ++slow>=3)sparse=true;
   }
-  frameId=requestAnimationFrame(draw);
-  return () => {
-    cancelAnimationFrame(frameId);
-    window.removeEventListener("pointermove",steer);
-  };
+  raf=requestAnimationFrame(draw);
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener("pointermove",steer);};
 }
 
 // Fracture a pane into adjoining facets. Project each face from its own 3D
