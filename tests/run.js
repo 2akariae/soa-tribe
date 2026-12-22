@@ -7,8 +7,9 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
   if (await intro.evaluate(()=>!!document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401E"'))) {
     await intro.waitForSelector('.storm-on',{timeout:4500});
-    ok(await intro.evaluate(()=>document.querySelector('.storm-scene video').videoWidth===480),'mobile storm uses light clip');
+    ok(await intro.evaluate(()=>document.querySelector('.gate-frame .storm-scene video').videoWidth===288),'mobile storm stays inside the gate');
     await intro.waitForSelector('.glass-hit',{timeout:5000});
+    ok(await intro.locator('canvas.glass-facets').count()===1,'3D glass overlay mounted');
     await intro.waitForFunction(()=>['.splash','.storm-sign','.storm-sign .gate-brand'].every(selector=>{
       const node=document.querySelector(selector);
       return node && +getComputedStyle(node).opacity>.85;

@@ -463,6 +463,128 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
+// Fracture a pane into adjoining facets. Project each face from its own 3D
+// rotation, with the near edge and reflected light changing as it turns.
+function ImpactGlass({ player, lite }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current, video = player.current;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !video) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(devicePixelRatio, (lite ? 880 : 1450) / Math.max(rect.width,rect.height));
+    const w = canvas.width = Math.round(rect.width*scale);
+    const h = canvas.height = Math.round(rect.height*scale);
+    const x = w*.461, y = h*.423, unit = Math.min(w,h), depth = unit*1.22;
+    const texture = document.createElement("canvas");
+    texture.width = w; texture.height = h;
+    const surface = texture.getContext("2d");
+    const box = video.getBoundingClientRect();
+    if (video.readyState >= 2 && surface) {
+      surface.drawImage(video,(box.left-rect.left)*scale,(box.top-rect.top)*scale,box.width*scale,box.height*scale);
+    }
+    const {sin,cos,PI,random} = Math;
+    const count = lite ? 13 : 18;
+    const facets = [];
+    const rays = Array.from({length:count},(_,i)=>{
+      const angle = (i+random()*.63)*2*PI/count;
+      return [0,.025,.077,.18,.37,.80,2.8].map(radius=>{
+        const a = angle + (random()-.5)*.11;
+        const r = radius*unit*(.62+random()*.72);
+        return [x+cos(a)*r,y+sin(a)*r];
+      });
+    });
+    rays.forEach((ray,i)=>{
+      const next = rays[(i+1)%count];
+      for (let j=0;j<ray.length-1;j++) {
+        const points = j ? [ray[j],ray[j+1],next[j+1],next[j]] : [ray[0],ray[1],next[1]];
+        const cx = points.reduce((s,p)=>s+p[0],0)/points.length;
+        const cy = points.reduce((s,p)=>s+p[1],0)/points.length;
+        const r = Math.hypot(cx-x,cy-y);
+        facets.push({points,cx,cy,angle:Math.atan2(cy-y,cx-x),delay:155+j*44+random()*85,
+          speed:(.48+random()*.84)/(1+r/unit),ax:(random()-.5)*6,ay:(random()-.5)*7,
+          bias:random()-.5,appear:j*17+random()*32,inner:j<=3});
+      }
+    });
+    facets.sort((a,b)=>a.speed-b.speed);
+    const start = performance.now();
+    let id, last = -100;
+    function frame(now) {
+      const ms = now-start;
+      if (ms>1240) {ctx.clearRect(0,0,w,h);return;}
+      id = requestAnimationFrame(frame);
+      if (ms-last<(lite?38:22)) return;
+      last = ms;
+      ctx.clearRect(0,0,w,h);
+      for (const f of facets) {
+        if (ms<f.appear) continue;
+        const t = Math.max(0,ms-f.delay)/850;
+        const sx=sin(f.ax*t), sy=sin(f.ay*t), cx=cos(f.ax*t), cy=cos(f.ay*t);
+        const move = t*f.speed;
+        const dx = unit*move*(cos(f.angle)*.69+f.bias*.3);
+        const dy = unit*(move*sin(f.angle)*.66+t*t*.74);
+        const z = move*depth*.75;
+        const face = f.points.map(([a,b])=>{
+          const u=a-f.cx, v=b-f.cy;
+          const k=depth/Math.max(depth*.16,depth-z+u*sy-v*sx*cy);
+          return [x+k*(f.cx-x+dx+u*cy+v*sx*sy),y+k*(f.cy-y+dy+v*cx)];
+        });
+        const path = new Path2D();
+        face.forEach(([a,b],i)=>i?path.lineTo(a,b):path.moveTo(a,b));
+        path.closePath();
+        const glint = Math.pow(Math.abs((cy*.68-sy*.73)*(cx*.88+sx*.47)),6);
+        const thickness = Math.min(5,unit*.006)*(1+move);
+        const ox = thickness*cx*sy, oy = -thickness*sx;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1,Math.max(0,(1180-ms)/290));
+        ctx.lineJoin="bevel";
+        if (t>0) {
+          // Extrude the exposed rim along the rotated pane normal.
+          face.forEach(([a,b],i)=>{
+            const [c,d]=face[(i+1)%face.length];
+            if (((c-a)*oy-(d-b)*ox)*cx*cy>=0) return;
+            ctx.beginPath();
+            ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.lineTo(c+ox,d+oy);ctx.lineTo(a+ox,b+oy);
+            ctx.closePath();
+            ctx.fillStyle=i%2 ? "rgba(172,221,240,.68)" : "rgba(24,57,76,.86)";
+            ctx.fill();
+          });
+        }
+        if (ms<700 && f.inner && (!lite || f.speed>.58)) {
+          ctx.save();
+          ctx.clip(path);
+          ctx.globalCompositeOperation="screen";
+          ctx.globalAlpha=.32;
+          const size=unit*.49;
+          ctx.drawImage(texture,f.cx-size/2,f.cy-size/2,size,size,
+            f.cx-size/2+dx+unit*.08*f.bias,f.cy-size/2+dy+unit*.06*f.bias,size,size);
+          ctx.restore();
+        }
+        const light=ctx.createLinearGradient(...face[0],...face[2]);
+        light.addColorStop(0,"rgba(213,241,255,"+(.09+glint*.79)+")");
+        light.addColorStop(.38,"rgba(90,139,160,.055)");
+        light.addColorStop(.45,"rgba(247,249,255,"+(.035+glint*.9)+")");
+        light.addColorStop(.53,"rgba(5,17,27,.16)");
+        light.addColorStop(1,"rgba(229,246,255,"+(.065+glint*.52)+")");
+        ctx.fillStyle=light;
+        ctx.fill(path);
+        ctx.strokeStyle="rgba(213,242,255,"+(.25+f.bias*.34+glint*.5)+")";
+        ctx.lineWidth=.62+glint*1.4;
+        ctx.stroke(path);
+        ctx.beginPath();
+        ctx.moveTo(...face[0]); ctx.lineTo(...face[1]);
+        ctx.strokeStyle="rgba(255,255,255,"+(.25+.62*Math.abs(sin(f.ax*t+f.angle)))+")";
+        ctx.lineWidth=.9+Math.abs(sy)*1.25;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    id=requestAnimationFrame(frame);
+    return ()=>cancelAnimationFrame(id);
+  }, [player,lite]);
+  return React.createElement("canvas",{ref,className:"glass-facets","aria-hidden":true});
+}
+
 function Splash({ onDone }) {
   const h = React.createElement;
   const [ready, setReady] = useState(false);
@@ -548,13 +670,14 @@ function Splash({ onDone }) {
     h("div", { className: "gate-wall", "aria-hidden":true },
       h("div", {className:"gate-frame"},
         h("div", {className:"gate-dust"}),
+        canPlay && h("div", {className:"storm-scene"},
+          h("video",{ref:player,playsInline:true,muted:true,preload:"auto",disablePictureInPicture:true})),
         !storm && brand(),
         h("div", {className:"gate-leaf gate-left"}),
         h("div", {className:"gate-leaf gate-right"}),
         h("div", {className:"gate-light"}))),
-    canPlay && h("div", {className:"storm-scene","aria-hidden":true},
-      h("video",{ref:player,playsInline:true,muted:true,preload:"auto",disablePictureInPicture:true}),
-      storm && h("div",{className:"storm-glass"})),
+    storm && h("div",{className:"storm-glass","aria-hidden":true}),
+    impact && h(ImpactGlass,{player,lite}),
     storm && h("div",{className:"storm-sign","aria-hidden":true},brand()),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
