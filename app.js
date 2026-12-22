@@ -737,6 +737,30 @@ function MemberStealing({ member, back }) {
           } }))),
       h(Btn, { kind: "gold", icon: "Save", disabled: !valid, onClick: save }, "حفظ السرقات"));
 }
+function originalAccount(members, member) {
+  return member.fake && members.find(x => x.id === member.ownerId && !x.fake);
+}
+function removeFromRoster(db, id) {
+  db.members = db.members.filter(x => x.id !== id);
+  for (const x of db.members) if (x.ownerId === id) delete x.ownerId;
+}
+function OwnerPicker({ member, members, save }) {
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState("");
+  const options = members.filter(x => !x.fake && x.id !== member.id);
+  const chosen = options.find(x => x.id === selected);
+  const results = options.filter(x => matchQ(x, query)).sort((a,b) => a.name.localeCompare(b.name, "ar"));
+  return h("div", { className: "form" },
+      h("div", { className: "sub" }, "الحساب الوهمي · ", h("bdi", null, member.name), " · ", h(IdText, {id:member.weid})),
+      h(SearchBox, { id: "owner-search", value: query, onChange: q => { setQuery(q); setSelected(""); } }),
+      h("div", { className: "pick-list" }, results.length ? results.map(x =>
+        h("button", { key:x.id, type:"button", className:"pick-item", "aria-pressed":x.id === selected, onClick:()=>setSelected(x.id) },
+          h("span", { className:"pick-avatar" }, initial(x.name)),
+          h("span", { className:"pick-label" }, h("bdi", null, x.name), h("small", {dir:"ltr"}, "ID · ", x.weid)),
+          x.id === selected && h(Icon, {n:"Check", size:20}))) : h("span", {className:"sub"}, "لا توجد حسابات مطابقة")),
+      h(Btn, {kind:"gold", icon:"Check", disabled:!chosen, onClick:()=>save(chosen)}, chosen ? "تأكيد الربط مع " + chosen.name : "اختر الحساب الأصلي"),
+      (!member.fake || member.ownerId) && h(Btn, {icon:"UserX", onClick:()=>save(null)}, member.fake ? "إلغاء الربط فقط" : "تحديد صاحب الحساب لاحقاً"));
+}
 function MemberSheet({ id, onClose }) {
   const { db, me, mutate, notify } = useApp();
   const [mode, setMode] = useState("view");
@@ -848,15 +872,26 @@ function MemberSheet({ id, onClose }) {
     });
     notify(present ? "أُلغي حضور اليوم" : `سُجّل حضور ${m.name}`);
   };
-  const toggleFake = () => {
+  const owner = originalAccount(db.members, m);
+  const linked = db.members.filter(x => x.fake && x.ownerId === m.id);
+  const setFake = (fake, account) => {
+    if (!canEdit || isL || (fake && linked.length)) return;
     mutate((n) => {
       const x = n.members.find((y) => y.id === m.id);
-      x.fake = !x.fake;
-    }, `${m.fake ? "إزالة وسم" : "وسم"} حساب وهمي: ${m.name}`);
+      x.fake = fake;
+      if (fake && account) x.ownerId = account.id;
+      else delete x.ownerId;
+    }, account ? `ربط الحساب الوهمي ${m.name} بالحساب الأصلي ${account.name} (${account.weid})` :
+      `${fake ? "حساب وهمي بدون ربط" : "إزالة وسم الوهمي"} · ${m.name}`);
+    setMode("view");
+    notify(account ? "تم الربط مع " + account.name : "تم تحديث الحساب");
   };
+  if (mode === "owner" && canEdit && !isL && !linked.length)
+    return h(Sheet, {title:"اختيار الحساب الأصلي", onClose:()=>setMode("view")},
+      h(OwnerPicker, {member:m, members:db.members, save:account=>setFake(true, account)}));
   const remove = () => {
     mutate((n) => {
-      n.members = n.members.filter((x) => x.id !== m.id);
+      removeFromRoster(n, m.id);
     }, `حذف سجل العضو ${m.name} (خطأ إدخال)`);
     notify("حُذف سجل العضو");
     onClose();
@@ -864,7 +899,7 @@ function MemberSheet({ id, onClose }) {
   const kick = () => {
     const r = kickReason.trim() || "غير محدد";
     mutate((n) => {
-      n.members = n.members.filter((x) => x.id !== m.id);
+      removeFromRoster(n, m.id);
       n.kicks.unshift({ id: uid(), name: m.name, weid: m.weid, reason: r, date: todayKey(), by: me.name });
     }, `طرد العضو ${m.name} (${r})`);
     notify(`نُقل ${m.name} إلى قائمة الطرد`);
@@ -894,6 +929,12 @@ function MemberSheet({ id, onClose }) {
           pts !== undefined && !low && !m.fake && h(Badge, { tone: "ok" }, "نشط"))),
       validId(m.weid) ? h("button", { type: "button", className: "copy-id", "aria-label": "نسخ المعرّف " + m.weid,
         onClick: () => copyText(m.weid, notify) }, h(Icon, { n: "Copy", size: 16 }), h(IdText, { id: m.weid })) : h(IdText, { id: m.weid })),
+    (m.fake || linked.length > 0) && h("div", { className:"card owner-info" },
+      h("strong", {className:"t-gold"}, m.fake ? "الحساب الأصلي" : "الحسابات الوهمية المرتبطة"),
+      (m.fake ? (owner ? [owner] : []) : linked).map(x =>
+        h("div", {className:"kv", key:x.id}, h("bdi", null, x.name), h(IdText, {id:x.weid}))),
+      m.fake && !owner && h("span", {className:"sub"}, "لم يُحدّد بعد"),
+      m.fake && canEdit && !isL && h(Btn, {icon:"Search", onClick:()=>setMode("owner")}, owner ? "تغيير الحساب الأصلي" : "اختيار الحساب الأصلي")),
     h("div", { className: "profile-stats" },
       stat("Activity", "نشاط الأسبوع", pts === undefined ? "—" : nf(pts)),
       stat("Swords", "سرقات الأسبوع", nf(stealWeek(db, wk, m.id))),
@@ -909,7 +950,7 @@ function MemberSheet({ id, onClose }) {
       canEdit && h(Btn, { icon: "Pencil", onClick: startEdit }, "تعديل البيانات"),
       canAdmin && h(Btn, { icon: "ShieldCheck", onClick: openRank }, "الرتبة والصلاحية"),
       !isL && h(Btn, { icon: "ShieldAlert", onClick: () => setMode("warn") }, "إصدار إنذار"),
-      canEdit && !isL && h(Btn, { icon: "UserX", onClick: toggleFake }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي")),
+      canEdit && !isL && !linked.length && h(Btn, { icon: "UserX", onClick: () => m.fake ? setFake(false) : setMode("owner") }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي")),
     (canReset || (canEdit && !isL)) && h("details", { className: "reset-tools profile-reset" },
       h("summary", null, h(Icon, { n: "AlertTriangle", size: 17 }), "التصفير والحذف", h(Icon, { n: "ChevronDown", size: 17 })),
       canReset && h(ConfirmBtn, { icon: "RotateCcw", label: "تصفير سرقات العضو", onConfirm: resetMemberSteal }),
@@ -930,6 +971,7 @@ function MemberCard({ row, low, onOpen }) {
       h("span", { className: "avatar", "aria-hidden": true }, mark ? h(Icon, { n: mark, size: 22 }) : initial(m.name)),
       h("span", { className: "person-text" },
         h("bdi", { className: "mc-name" }, m.name),
+        m.fake && h("small", {className:"owner-label t-gold"}, row.owner ? h(React.Fragment, null, "الأصلي · ", h("bdi", null, row.owner.name), " · ", h("bdi", null, row.owner.weid)) : "الحساب الأصلي غير محدد"),
         h("span", { className: "mc-sub" }, h("span", { className: mark ? "t-gold" : "" }, m.rank),
           h("span", { className: "dot" }), h(IdText, { id: m.weid }))),
       h(Badge, { tone, icon: low && !m.fake ? "AlertTriangle" : undefined }, label),
@@ -959,7 +1001,7 @@ function Home({ openMember, go, view }) {
   }, [db.warnings]);
   const rows = db.members.map((m) => {
     const p = db.activity[wk] ? db.activity[wk][m.id] : void 0;
-    return { m, pts: p === void 0 ? null : p, steal: stealLife(db, m.id), warns: warnCount[m.id] || 0 };
+    return { m, owner: originalAccount(db.members, m), pts: p === void 0 ? null : p, steal: stealLife(db, m.id), warns: warnCount[m.id] || 0 };
   }).sort((x, y) => rankIdx(x.m.rank) - rankIdx(y.m.rank));
   const rankSort = (x, y) => rankIdx(x.m.rank) - rankIdx(y.m.rank);
   const actSort = (dir) => (x, y) => {
@@ -972,7 +1014,7 @@ function Home({ openMember, go, view }) {
   const low = (r) => r.pts !== null && r.pts < THRESHOLD;
   const counts = { all: rows.length, staff: rows.filter((r) => r.m.rank !== "عضو").length, active: rows.filter((r) => r.pts !== null && !low(r) && !r.m.fake).length, warn: rows.filter(low).length, fake: rows.filter((r) => r.m.fake).length, bad: rows.filter((r) => !validId(r.m.weid)).length };
   const ff = f === "bad" && !counts.bad ? "all" : f;
-  const shown = ordered.filter((r) => matchQ(r.m, q) && (ff === "all" || ff === "staff" && r.m.rank !== "عضو" || ff === "active" && r.pts !== null && !low(r) && !r.m.fake || ff === "warn" && low(r) || ff === "fake" && r.m.fake || ff === "bad" && !validId(r.m.weid)));
+  const shown = ordered.filter((r) => (matchQ(r.m, q) || ff === "fake" && r.owner && matchQ(r.owner, q)) && (ff === "all" || ff === "staff" && r.m.rank !== "عضو" || ff === "active" && r.pts !== null && !low(r) && !r.m.fake || ff === "warn" && low(r) || ff === "fake" && r.m.fake || ff === "bad" && !validId(r.m.weid)));
   const recorded = rows.filter((r) => r.pts !== null);
   const avg = recorded.length ? Math.round(recorded.reduce((s, r) => s + r.pts, 0) / recorded.length) : 0;
   const stealToday = sumMembers(db, db.stealing[STEAL_W + wk]);
