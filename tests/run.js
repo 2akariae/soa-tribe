@@ -5,9 +5,9 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
   const intro = await b.newPage({viewport:{width:390,height:800}});
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
-  if (await intro.evaluate(()=>!!document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401E"'))) {
+  {
     await intro.waitForSelector('.storm-on',{timeout:4500});
-    ok(await intro.evaluate(()=>document.querySelector('.gate-frame .storm-scene video').videoWidth===288),'mobile storm stays inside the gate');
+    ok(await intro.evaluate(()=>document.querySelector('.gate-frame canvas.storm-scene').width===300 && !document.querySelector('video')),'mobile storm stays inside the gate');
     await intro.waitForSelector('.glass-hit',{timeout:5000});
     ok(await intro.locator('canvas.glass-facets').count()===1,'3D glass overlay mounted');
     await intro.waitForFunction(()=>['.splash','.storm-sign','.storm-sign .gate-brand'].every(selector=>{
@@ -17,7 +17,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     ok(true,'emblem visible after the impact');
   }
   await intro.waitForSelector('.splash',{state:'detached',timeout:10000});
-  ok(await intro.locator('html.booting,video').count()===0,'intro releases player and reveals app');
+  ok(await intro.locator('html.booting,canvas.storm-scene,canvas.glass-facets').count()===0,'intro releases canvases and reveals app');
   await intro.close();
   const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
     p.on('pageerror', e => errs.push(m + ': ' + e.message));

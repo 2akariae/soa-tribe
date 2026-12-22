@@ -463,14 +463,152 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
+// The funnel is drawn in door coordinates. Project each orbit onto the
+// opening, drawing the far half before the dust and the near half after it.
+function animateVortex(canvas, lite) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const W = 360, H = 900;
+  canvas.width = lite ? 300 : 480;
+  canvas.height = canvas.width * H / W;
+  ctx.scale(canvas.width/W, canvas.height/H);
+  const {sin,cos,random,PI} = Math;
+  const clamp = v => Math.max(0,Math.min(1,v));
+  const ease = v => { const x=clamp(v); return x*x*(3-2*x); };
+  const tau = PI*2;
+  const motes = Array.from({length:lite?360:700},()=>({
+    angle:random()*tau, age:random(), speed:.24+random()*.37,
+    spread:random(), size:.44+random()**4*2.6
+  }));
+  // Reuse small translucent sprites instead of blurring the canvas each frame.
+  function sprite(color) {
+    const img = document.createElement("canvas");
+    img.width=img.height=64;
+    const c=img.getContext("2d"), g=c.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,color+"ff");g.addColorStop(.38,color+"7a");g.addColorStop(1,color+"00");
+    c.fillStyle=g;c.fillRect(0,0,64,64);
+    return img;
+  }
+  const haze=sprite("#ac744a"), gold=sprite("#ff952e"), core=sprite("#fff3bc"), shadow=sprite("#100e14");
+  function puff(img,x,y,rx,ry,alpha) {
+    ctx.globalAlpha=clamp(alpha);
+    ctx.drawImage(img,x-rx,y-ry,rx*2,ry*2);
+  }
+  let last=-100, slow=0, sparse=false, frameId, drift=0, target=0;
+  const start=performance.now();
+  const steer=e=>{target=clamp(e.clientX/window.innerWidth)*2-1;};
+  if (!lite) window.addEventListener("pointermove",steer);
+  function draw(now) {
+    const elapsed=now-start;
+    if (elapsed>3480) return;
+    frameId=requestAnimationFrame(draw);
+    if (elapsed-last<(sparse?46:lite?30:20)) return;
+    if (last>=0 && elapsed-last>55 && ++slow>=4) sparse=true;
+    last=elapsed;
+    drift+=(target-drift)*.09;
+    const t=elapsed/1000, rise=ease(t/.98), pull=ease((t-2.94)/.46);
+    const spin=t*5.3+t*t*.72, strength=1-pull;
+    const floor=804-412*pull, height=665*(.14+.86*rise)*strength;
+    const axis=q=>180-13*pull+strength*(sin(q*6.7+t*2.6)*24+sin(q*11-t*3)*7+drift*44*q);
+    const radius=q=>strength*(10+34*q+90*q**3+24*(1-q)**12)*(1+.065*sin(20*q-spin));
+    ctx.clearRect(0,0,W,H);
+    ctx.globalCompositeOperation="source-over";
+    puff(gold,180,810,174,34,.64*strength);
+    puff(core,axis(0),805,78,7,.94*strength);
+    const strands=sparse?24:lite?42:68;
+    ctx.lineCap="round";
+    for(let side=0;side<2;side++){
+      // Tapered trails follow the helical current; the lower orbits run faster.
+      ctx.globalCompositeOperation="lighter";
+      for(let i=0;i<strands;i++){
+        const m=motes[i], q=(m.age+t*m.speed*.6)%1;
+        const a=spin*(1.22-q*.5)+q*14+m.angle;
+        if ((sin(a)>0)!==!!side) continue;
+        const length=1.25+2.3*m.spread;
+        const light=i%5===0;
+        ctx.strokeStyle=light?"#ffe1a0":i%2?"#ef903b":"#c29067";
+        ctx.globalAlpha=(light ? .71 : .26)*strength*sin(PI*q)**.45*(side ? 1 : .46);
+        ctx.lineWidth=light?1.35:.74;
+        ctx.beginPath();
+        for(let k=0;k<=19;k++){
+          const v=k/19-.5,b=a+v*length, level=clamp(q+v*.078);
+          const r=radius(level)*(.7+m.spread*.51);
+          ctx.lineTo(axis(level)+r*cos(b),floor-level*height+r*.18*sin(b));
+        }
+        ctx.stroke();
+      }
+      if (!side) {
+        ctx.globalCompositeOperation="source-over";
+        for(let i=0;i<=64;i++){
+          const q=i/64, r=radius(q), x=axis(q), y=floor-q*height;
+          puff(shadow,x,y,r*1.25,35+r*.32,.78*strength);
+          puff(haze,x+r*.41*sin(spin-q*19),y,r*1.32,25+r*.29,.3*strength);
+        }
+      }
+      ctx.globalCompositeOperation="lighter";
+      // Sweep the filaments tightly at the base, then widen at the crown.
+      for(let strand=0;strand<3;strand++){
+        const steps=sparse?96:156;
+        ctx.beginPath();
+        for(let j=0;j<=steps;j++){
+          const q=j/steps, a=spin+strand*1.34-q*(69-19*q)+sin(q*9+t+strand)*.78;
+          const r=radius(q)*(1.08-strand*.135+.1*sin(q*31+t*4+strand));
+          const x=axis(q)+r*cos(a),y=floor-q*height+.165*r*sin(a);
+          if((sin(a)>0)===!!side) ctx.lineTo(x,y);
+          else ctx.moveTo(x,y);
+        }
+        ctx.globalAlpha=strength*(side ? .75 : .19)*(1-strand*.23);
+        ctx.lineWidth=4;
+        ctx.strokeStyle="rgba(236,129,26,.17)";
+        ctx.stroke();
+        ctx.lineWidth=strand ? .84 : 1.36;
+        ctx.strokeStyle=strand ? "#e78b41" : "#ffda87";
+        ctx.stroke();
+      }
+      const count=sparse?185:motes.length;
+      for(let i=0;i<count;i++){
+        const m=motes[i],q=(m.age+t*m.speed)%1;
+        const a=spin*(1.3-.63*q)+q*12+m.angle,z=sin(a);
+        if ((z>0)!==!!side) continue;
+        const loose=i%4===0;
+        const r=radius(q)*(.64+m.spread*.55)+(loose?100*m.spread*strength:0);
+        const x=axis(q)+cos(a)*r,y=floor-q*height+z*r*.19;
+        const alpha=clamp((1-q)*9)*strength*(.61+z*.36);
+        if(i%6===0){
+          puff(haze,x,y,r*.38+19,8+r*.12,alpha*.25);
+        }else{
+          ctx.globalAlpha=alpha;
+          ctx.fillStyle=loose?"#e79b49":"#ffe2a3";
+          ctx.fillRect(x,y,m.size*(1+Math.abs(z)*2),m.size);
+          if(m.size>2.2) puff(gold,x,y,10,6,alpha*.7);
+        }
+      }
+    }
+    // Wind lifts a lower, wider skirt of dust from the threshold.
+    for(let i=0;i<(sparse?32:68);i++){
+      const m=motes[i],q=(m.age+t*m.speed*1.6)%1,a=m.angle+spin*.78;
+      const r=142*(1-q)**2+14;
+      puff(haze,axis(0)+r*cos(a),floor-42*q+sin(a)*r*.14,34+12*m.spread,11+16*q,.24*strength*sin(q*PI));
+    }
+    puff(gold,167,floor-height*.6,112,130,pull*.88);
+    puff(core,167,floor-height*.6,115,11,pull);
+    puff(core,167,floor-height*.6,28,28,pull);
+  }
+  frameId=requestAnimationFrame(draw);
+  return () => {
+    cancelAnimationFrame(frameId);
+    window.removeEventListener("pointermove",steer);
+  };
+}
+
 // Fracture a pane into adjoining facets. Project each face from its own 3D
 // rotation, with the near edge and reflected light changing as it turns.
-function ImpactGlass({ player, lite }) {
+function ImpactGlass({ vortex, lite }) {
   const ref = useRef(null);
   useEffect(() => {
-    const canvas = ref.current, video = player.current;
+    const canvas = ref.current, source = vortex.current;
     const ctx = canvas.getContext("2d");
-    if (!ctx || !video) return;
+    if (!ctx || !source) return;
     const rect = canvas.getBoundingClientRect();
     const scale = Math.min(devicePixelRatio, (lite ? 880 : 1450) / Math.max(rect.width,rect.height));
     const w = canvas.width = Math.round(rect.width*scale);
@@ -479,9 +617,9 @@ function ImpactGlass({ player, lite }) {
     const texture = document.createElement("canvas");
     texture.width = w; texture.height = h;
     const surface = texture.getContext("2d");
-    const box = video.getBoundingClientRect();
-    if (video.readyState >= 2 && surface) {
-      surface.drawImage(video,(box.left-rect.left)*scale,(box.top-rect.top)*scale,box.width*scale,box.height*scale);
+    const box = source.getBoundingClientRect();
+    if (surface) {
+      surface.drawImage(source,(box.left-rect.left)*scale,(box.top-rect.top)*scale,box.width*scale,box.height*scale);
     }
     const {sin,cos,PI,random} = Math;
     const count = lite ? 13 : 18;
@@ -581,7 +719,7 @@ function ImpactGlass({ player, lite }) {
     }
     id=requestAnimationFrame(frame);
     return ()=>cancelAnimationFrame(id);
-  }, [player,lite]);
+  }, [vortex,lite]);
   return React.createElement("canvas",{ref,className:"glass-facets","aria-hidden":true});
 }
 
@@ -590,16 +728,10 @@ function Splash({ onDone }) {
   const [ready, setReady] = useState(false);
   const [storm, setStorm] = useState(false);
   const [impact, setImpact] = useState(false);
-  const player = useRef(null);
+  const vortex = useRef(null);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
-  const [{lite, canPlay}] = useState(() => {
-    const network = navigator.connection;
-    return {
-      lite: navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 ||
-        matchMedia("(max-width: 820px), (pointer: coarse)").matches || network?.effectiveType === "3g",
-      canPlay: !network?.saveData && !["2g","slow-2g"].includes(network?.effectiveType)
-    };
-  });
+  const [lite] = useState(() => navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 ||
+    matchMedia("(max-width: 820px), (pointer: coarse)").matches);
   const finish = () => {
     document.documentElement.classList.remove("booting");
     onDone();
@@ -625,43 +757,28 @@ function Splash({ onDone }) {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const video = player.current;
-    let playing = false, stopped = false;
+    let stop;
     const timers = [];
     const after = (ms, fn) => timers.push(setTimeout(fn, ms));
     const unboot = () => document.documentElement.classList.remove("booting");
-    const release = () => {
-      if (stopped || !video) return;
-      stopped = true;
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    };
-    // A late or blocked movie must never extend the boot sequence.
-    if (video && video.canPlayType("video/mp4")) {
-      video.muted = true;
-      video.src = new URL(lite ? "assets/storm-lite.mp4" : "assets/storm.mp4", base).href;
-      after(1650, () => {
-        video.play().then(() => {
-          if (stopped || playing) return;
-          playing = true;
-          setStorm(true);
-          after(3400, () => setImpact(true));
-          after(4550, release);
-          after(5850, unboot);
-          after(6400, finish);
-        }).catch(release);
-      });
-    }
-    after(2470, () => { if (!playing) release(); });
-    after(3100, () => { if (!playing) unboot(); });
-    after(3650, () => { if (!playing) finish(); });
+    after(1650, () => {
+      stop = animateVortex(vortex.current, lite);
+      if (!stop) {
+        after(1450, unboot);
+        after(2000, finish);
+        return;
+      }
+      setStorm(true);
+      after(3400, () => { stop(); setImpact(true); });
+      after(5850, unboot);
+      after(6400, finish);
+    });
     const hide = () => { if (document.hidden) finish(); };
     document.addEventListener("visibilitychange", hide);
     return () => {
       document.removeEventListener("visibilitychange", hide);
       timers.forEach(clearTimeout);
-      release();
+      stop?.();
     };
   }, [ready]);
   const brand = () => h("div", {className:"gate-brand"}, h(Logo,{size:96}), h("strong",{dir:"ltr"},"SOA"));
@@ -670,14 +787,13 @@ function Splash({ onDone }) {
     h("div", { className: "gate-wall", "aria-hidden":true },
       h("div", {className:"gate-frame"},
         h("div", {className:"gate-dust"}),
-        canPlay && h("div", {className:"storm-scene"},
-          h("video",{ref:player,playsInline:true,muted:true,preload:"auto",disablePictureInPicture:true})),
+        h("canvas", {className:"storm-scene", ref:vortex, "aria-hidden":true}),
         !storm && brand(),
         h("div", {className:"gate-leaf gate-left"}),
         h("div", {className:"gate-leaf gate-right"}),
         h("div", {className:"gate-light"}))),
     storm && h("div",{className:"storm-glass","aria-hidden":true}),
-    impact && h(ImpactGlass,{player,lite}),
+    impact && h(ImpactGlass,{vortex,lite}),
     storm && h("div",{className:"storm-sign","aria-hidden":true},brand()),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
