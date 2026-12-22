@@ -31,10 +31,29 @@ service cloud.firestore {
     }
 
     // بيانات القبيلة: كل مفتاح يحتاج صلاحيته
+    match /turnSecrets/{cycle} {
+      allow get, create, update, delete: if isLeader();
+    }
+    match /turnViews/{token} {
+      function linked() {
+        return get(/databases/$(database)/documents/soa/db).data.get('rotation', {}).get('share', '') == token;
+      }
+      allow get: if token.matches('[a-f0-9]{48}') && linked();
+      allow create, update: if perm('chests') &&
+        getAfter(/databases/$(database)/documents/soa/db).data.rotation.share == token &&
+        request.resource.data.keys().hasOnly(['names','phase','week']) &&
+        request.resource.data.names is list && request.resource.data.names.size() <= 500 &&
+        request.resource.data.phase in ['waiting','running','done'] && request.resource.data.week is string;
+      allow delete: if perm('chests') && linked();
+    }
     match /soa/db {
       allow read: if isStaff();
       allow create: if setupOpen() || isLeader();
       allow update: if isLeader() || (isStaff() &&
+        (request.resource.data.get('rotation', {}).get('share', '') == resource.data.get('rotation', {}).get('share', '') ||
+          !('share' in request.resource.data.get('rotation', {}))) &&
+        (!('pins' in request.resource.data.get('rotation', {})) ||
+          request.resource.data.rotation.pins == resource.data.rotation.get('pins', [])) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(
           ['warnings', 'audit']
           .concat(perm('members')  ? ['members', 'kicks'] : [])

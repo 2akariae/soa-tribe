@@ -1055,12 +1055,13 @@ function appendTurn(db, cycle, id, week) {
   return { ...r, queue: [...r.queue, id], order: [...r.order, id],
     additions: [...(r.additions || []), { id, week }] };
 }
-function startRotation(db, order, week, id, pins = []) {
+function startRotation(db, order, week, id) {
   const old = db.rotation || {};
   const known = new Set(db.members.map(m => m.id));
   if (old.queue?.length || order.length < 2 || new Set(order).size !== order.length ||
       order.some(mid => !known.has(mid))) return null;
-  return { id, start: week, week, order, pins, queue: order, history: old.history || [] };
+  return { id, start: week, week, order, queue: order, history: old.history || [],
+    ...(old.share && old.waiting ? {share:old.share} : {}) };
 }
 function turnPoints(db, week, id) {
   const value = db.activity?.[week]?.[id];
@@ -1112,6 +1113,17 @@ function useRotationSync(db, me, online, notify) {
   const current = currentWeekKey();
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    const old = db.rotation;
+    if (!online || !can.leader(me) || !old?.pins || !old.id) return;
+    window.FB.changeRotation(snapshot => {
+      if (snapshot.rotation?.id !== old.id || !snapshot.rotation.pins) return null;
+      const {pins, ...rotation} = snapshot.rotation;
+      const audit = (snapshot.audit || []).map(e => e.text?.startsWith("بدء دورة · ") ?
+        {...e,text:e.text.split(" مشارك")[0] + " مشارك"} : e);
+      return {rotation, audit};
+    }, old.pins).catch(error => notify(window.FB.errMsg(error), "warn"));
+  }, [online, me?.role, db.rotation?.id, !!db.rotation?.pins]);
+  useEffect(() => {
     if (!online || pending.current || !can.chests(me) || !advanceRotation(db, current)) return;
     pending.current = true;
     window.FB.changeRotation(snapshot => rotationChange(snapshot, me,
@@ -1143,6 +1155,8 @@ function RotationPanel() {
   const { db, me, notify } = useApp();
   const [picked, setPicked] = useState([]);
   const [pins, setPins] = useState([]);
+  const [secret, setSecret] = useState(null);
+  const leader = can.leader(me);
   const [candidate, setCandidate] = useState("");
   const [place, setPlace] = useState("");
   const [query, setQuery] = useState("");
@@ -1161,7 +1175,33 @@ function RotationPanel() {
   const allVisible = visible.length > 0 && visible.every(m => selected.includes(m.id));
   const later = new Set((r.additions || []).filter(a => a.week > r.week).map(a => a.id));
   const missing = remaining.filter(m => !later.has(m.id) && turnPoints(db, r.week, m.id) === null);
-  const slots = active ? r.pins || [] : pins;
+  const slots = !leader ? [] : active ? (secret?.id === r.id ? secret.pins : []) : pins;
+  useEffect(() => {
+    if (leader && active && r.id && window.FB.watchPriority)
+      return window.FB.watchPriority(r.id, pins => setSecret({id:r.id,pins}),
+        error => notify(window.FB.errMsg(error), "warn"));
+  }, [r.id, active, leader]);
+  const shareUrl = r.share ? new URL("turns.html#" + r.share, location.href).href : "";
+  const share = async () => {
+    if (!leader || busy) return;
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2,"0")).join("");
+    setBusy(true);
+    try {
+      const ok = await window.FB.changeRotation(snapshot => {
+        const old = snapshot.rotation || {};
+        if (old.id !== r.id || old.share !== r.share) return null;
+        const rotation = {...old};
+        if (r.share) { delete rotation.share; delete rotation.waiting; }
+        else {
+          if (!old.queue?.length) rotation.waiting = true;
+          rotation.share = token;
+        }
+        return rotationChange(snapshot, me, rotation, r.share ? "إيقاف رابط المتابعة" : "فتح رابط متابعة الأدوار");
+      });
+      if (!ok) notify("تغيّرت الدورة. راجع الرابط.", "warn");
+    } catch (error) { notify(window.FB.errMsg(error), "warn"); }
+    finally { setBusy(false); }
+  };
   const available = db.members.filter(m => active ? !r.order.includes(m.id) :
     selected.includes(m.id) && !pins.some(p => p.id === m.id));
   const invalid = pins.some(p => p.place > selected.length || !selected.includes(p.id));
@@ -1199,7 +1239,7 @@ function RotationPanel() {
     choose(allVisible ? selected.filter(id => !ids.has(id)) : [...new Set([...selected, ...ids])]);
   };
   const start = async () => {
-    if (!allowed || active || busy || spin || selected.length < 2) return;
+    if (!allowed || active || busy || spin || selected.length < 2 || (pins.length && !leader)) return;
     const order = arrangeTurns(selected, pins);
     if (!order) return;
     const cycle = uid();
@@ -1210,9 +1250,9 @@ function RotationPanel() {
     try {
       const ok = await window.FB.changeRotation(snapshot => {
         if (snapshot.rotation?.id !== r.id) return null;
-        return rotationChange(snapshot, me, startRotation(snapshot, order, currentWeekKey(), cycle, pins),
-          "بدء دورة · " + order.length + " مشارك" + pins.map(p => " · " + p.place + " " + byId.get(p.id).name + " (" + byId.get(p.id).weid + ")").join(""));
-      });
+        return rotationChange(snapshot, me, startRotation(snapshot, order, currentWeekKey(), cycle),
+          "بدء دورة · " + order.length + " مشارك");
+      }, pins);
       if (!ok) {
         setSpin(false);
         notify("تغيّرت القائمة أو بدأت الدورة على جهاز آخر", "warn");
@@ -1240,12 +1280,12 @@ function RotationPanel() {
   };
   const last = history[0];
   return h("div", { className: "turn-panel", ref: panel },
-    h("section", { className: "turn-intro" },
+    h("section", { className: "turn-intro" + (spin ? " turn-live" : "") },
       h("div", { className:"turn-copy" },
         h("h2", null, "ترتيب الأدوار"),
         h("p", null, "لكل عضو دور واحد. تُحدَّد مقاعد الأولوية قبل البدء ويُرتَّب باقي المشاركين عشوائياً."),
         h("p", null, "كل سبت 21:00 بتوقيت المغرب، من لم يبلغ 1,500 نقطة يتراجع مرتبة إذا وُجد مؤهّل بعده. يأخذ أول مؤهّل دور الأسبوع.")),
-      spin ? h(TurnWheel, { spin, members: pendingOrder.map(id => byId.get(id)).filter(Boolean) }) :
+      spin ? h("div", {className:"turn-stage"}, h(TurnWheel, { spin, members: pendingOrder.map(id => byId.get(id)).filter(Boolean) })) :
         active ? h("div", { className: "turn-count" }, h("b", null, remaining.length), "في الانتظار") :
         h(TurnWheel, { members: selected.filter(id => !pins.some(p => p.id === id)).map(id => byId.get(id)) })),
     spin ? h("p", { role:"status", className:"turn-status" }, busy ? "جارٍ حفظ الترتيب…" : "ترتيب المشاركين…") :
@@ -1257,7 +1297,15 @@ function RotationPanel() {
         h("p", { className:"sub" }, "الأول في الترتيب الحالي · ", remaining[0]?.name || "—", " · ", remaining[0]?.weid),
         overdue && h("div", { className:"note" }, missing.length ?
           "في انتظار تسجيل نشاط " + missing.length + " من المشاركين. سجّل 0 لمن لم ينشط." : "بانتظار مزامنة مسؤول الصناديق")),
-      allowed && (active || selected.length >= 2) && h("section", { className:"card turn-admin" },
+      leader && h("section", { className:"card turn-admin" },
+        h("strong", null, "متابعة الأعضاء · للقراءة فقط"),
+        h("small", {className:"sub"}, "أي شخص يملك الرابط يرى الأسماء والأدوار وآخر 3 أرقام للتمييز بين الأسماء المتطابقة. يُغلق الرابط عند إعادة الضبط."),
+        r.share && !active && !r.waiting && h("small", null, "انتهت الدورة. أوقف الرابط وأنشئ رابطاً جديداً للدورة القادمة."),
+        shareUrl && h("input", {className:"input", dir:"ltr", readOnly:true, value:shareUrl,
+          "aria-label":"رابط المتابعة", onFocus:e=>e.target.select()}),
+        shareUrl && h(Btn, {kind:"gold", onClick:()=>copyText(shareUrl,notify)}, "نسخ رابط المتابعة"),
+        h(Btn, {className:"turn-share", disabled:busy, onClick:share}, shareUrl ? "إيقاف الرابط" : "إنشاء رابط المتابعة")),
+      allowed && (active || (leader && selected.length >= 2)) && h("section", { className:"card turn-admin" },
         h("strong", null, active ? "إدارة الدورة" : "مقاعد الأولوية · اختياري"),
         !active && h("small", { className:"sub" }, "اختر عضواً ورقم دوره ثم اضغط تثبيت. الأولوية تخص الترتيب الأول فقط."),
         available.length > 0 && h("div", { className:"turn-edit" },

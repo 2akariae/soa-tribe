@@ -25,9 +25,11 @@
     watchData: cb => { cbData = cb; setTimeout(() => cb(JSON.parse(JSON.stringify(data))), 0); return () => {}; },
     watchUsers: cb => { cbUsers = cb; setTimeout(() => cb(users.slice()), 0); return () => {}; },
     save: async p => { window.__calls.push(['save', Object.keys(p)]); Object.assign(data, p); },
-    changeRotation: async change => {
+    watchPriority: (id, cb) => { cb(window.__private?.[id] || []); return () => {}; },
+    changeRotation: async (change,pins) => {
       const patch = change(structuredClone(data));
       if (!patch) return false;
+      if (pins?.length) window.__private = {[patch.rotation.id]:pins};
       Object.assign(data, patch);
       cbData(structuredClone(data));
       return true;

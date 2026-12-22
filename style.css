@@ -968,3 +968,39 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 @keyframes soa-exit{to{opacity:0;transform:scale(1.065)}}
 @keyframes route-in{from{opacity:0;translate:var(--origin) 4px}}
 @keyframes panel-rise{from{opacity:.3;translate:0 36px}}
+
+/* Live turn display */
+.turn-view{min-height:100dvh;background:radial-gradient(ellipse 480px 430px at 50% 150px,#31224155,transparent),#090a0f}
+.turn-view main{padding-block:28px 70px}
+.turn-view header{display:flex;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid #fbe0ab24}
+.turn-view .auth-mark{margin:0}
+.view-hero,.turn-intro.turn-live{display:grid;justify-items:center;text-align:center;overflow:hidden;padding:30px 12px 20px;gap:14px}
+.view-hero h1{font-size:22px;color:#ffe5ad;margin:0}
+.view-hero p{font-size:14px;color:#aba4c0;margin:0}
+.turn-view #names{padding:0;list-style:none;margin:16px 0}
+.turn-view bdi{overflow-wrap:anywhere}
+.turn-view .turn-row{cursor:default}
+.turn-view .turn-index{background:#edc47712;color:#ffe3a5}
+.turn-view li:first-child .turn-index{background:#e2be7e;color:#201622}
+.turn-live .turn-copy{display:none}
+.turn-stage{position:relative;display:grid;place-items:center;width:min(68vw,268px);aspect-ratio:1;isolation:isolate}
+.turn-stage::before,.turn-stage::after,.view-clock::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.turn-stage::before{background:repeating-conic-gradient(#f6da9888 0 1deg,transparent 1deg 6deg);mask:radial-gradient(closest-side,transparent 91%,black 92%)}
+.turn-stage::after{inset:5%;border:1px solid #eac48455;border-top:3px solid #ffe6ad;border-bottom:3px solid #e4ae65;box-shadow:0 0 32px #eab36426,inset 0 0 26px #eab36433;z-index:-1}
+.turn-stage .turn-wheel,.view-clock{width:81%;aspect-ratio:1;position:relative}
+.turn-stage .turn-wheel svg{border:3px solid #fad492;box-shadow:0 0 32px #ac76ff40}
+.turn-stage .turn-wheel::after{top:-9px;filter:drop-shadow(0 3px 5px #160d30)}
+.turn-stage .turn-hub,.view-clock{display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 5%,#49385f,#181322 70%);box-shadow:0 5px 24px #09081177,inset 0 0 13px #ffd47733;color:#ffe2a5;font:700 27px Georgia,serif}
+.view-clock::before{inset:6%;background:conic-gradient(transparent,#f2c575,#805cb4,transparent 50%,#edbf70,transparent);mask:radial-gradient(closest-side,transparent 89%,#000 90% 94%,transparent 95%)}
+@media(prefers-reduced-motion:no-preference){
+ .turn-stage::before{animation:dial 48s linear infinite}
+ .turn-live .turn-stage::after,.revealing .turn-stage::after{animation:dial 2.4s cubic-bezier(.16,.56,.1,1) reverse}
+ .revealing .view-clock::before{animation:turn-order 2.4s cubic-bezier(.15,.65,.1,1)}
+ .turn-stage .turn-hub,.revealing .view-clock b{animation:count-in .62s var(--ease-out) both}
+ .turn-view #results:not([hidden]),.turn-panel .turn-info{animation:enter .32s var(--ease-out) backwards}
+ .turn-view li:nth-child(-n+6){animation:row-in .36s var(--ease-out) backwards}
+ .turn-view li:nth-child(2){animation-delay:50ms}
+ .turn-view li:nth-child(3){animation-delay:95ms}
+ @keyframes dial{to{transform:rotate(360deg)}}
+ @keyframes count-in{from{transform:scale(.58);opacity:.15}70%{transform:scale(1.09)}}
+}

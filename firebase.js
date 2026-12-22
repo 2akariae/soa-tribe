@@ -5,15 +5,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyDta_n8vbm54PAszztz1OkicnmykC2R0GM",
-  authDomain: "anarchy-86ae0.firebaseapp.com",
-  projectId: "anarchy-86ae0",
-  storageBucket: "anarchy-86ae0.firebasestorage.app",
-  messagingSenderId: "871406851286",
-  appId: "1:871406851286:web:e1a13604b462499f92e577",
-  measurementId: "G-QR5KFJEQFW"
-};
+import {firebaseConfig} from "./firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -24,6 +16,14 @@ catch (e) { fs = getFirestore(app); }
 
 const DB_DOC = doc(fs, "soa", "db");
 const SETUP_DOC = doc(fs, "meta", "setup");
+function turnView(members, rotation) {
+  const byId = new Map(members.map(m => [m.id, m]));
+  const rows = (rotation.queue || []).map(id => byId.get(id)).filter(Boolean);
+  const names = rows.map(m => rows.some(other => other !== m && other.name === m.name)
+    ? m.name + " · …" + String(m.weid).slice(-3) : m.name);
+  return { names, phase: names.length ? "running" : rotation.waiting ? "waiting" : "done",
+    week: names.length ? rotation.week : "" };
+}
 const key = (weid) => String(weid || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const rand = () => Math.random().toString(36).slice(2, 8);
 const mkEmail = (weid) => `${key(weid)}-${rand()}@soa.app`;
@@ -87,11 +87,20 @@ const FB = {
   },
   save(patch) { return updateDoc(DB_DOC, patch); },
   // Concurrent starts and week transitions must use the latest shared queue.
-  changeRotation(change) {
+  watchPriority(id, cb, err) {
+    return onSnapshot(doc(fs, "turnSecrets", id), snap => cb(snap.data()?.pins || []), err);
+  },
+  changeRotation(change, privatePins) {
     return runTransaction(fs, async tx => {
       const snapshot = await tx.get(DB_DOC);
-      const patch = change(snapshot.data());
+      const data = snapshot.data();
+      const patch = change(data);
       if (!patch) return false;
+      const before = data.rotation || {};
+      const next = patch.rotation;
+      if (privatePins?.length) tx.set(doc(fs, "turnSecrets", next.id), {pins: privatePins});
+      if (before.share && before.share !== next.share) tx.delete(doc(fs, "turnViews", before.share));
+      if (next.share) tx.set(doc(fs, "turnViews", next.share), turnView(data.members, next));
       tx.update(DB_DOC, { rotation: patch.rotation, audit: patch.audit });
       return true;
     });

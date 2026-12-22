@@ -103,6 +103,18 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await p.locator('.turn-start').isDisabled(), 'need two participants');
   await p.fill('#turn-search', 'Aya');
   await p.click('.turn-row');
+  ok(await p.locator('#turn-place,.turn-share').count() === 0, 'full admin has no priority or sharing controls');
+  p = await mk('leader');
+  await p.locator('.nav-btn').nth(2).click();
+  await p.click('.turn-tabs button:last-child');
+  await p.click('.turn-share');
+  await p.waitForSelector('.turn-admin input[readonly]');
+  const link = await p.inputValue('.turn-admin input[readonly]');
+  ok(/turns\.html#[0-9a-f]{48}$/.test(link), 'private link ready before start');
+  await p.fill('#turn-search', 'Ahmed');
+  await p.click('.turn-row');
+  await p.fill('#turn-search', 'Aya');
+  await p.click('.turn-row');
   await p.selectOption('#turn-member','a2');
   await p.selectOption('#turn-place','2');
   await p.click('.turn-apply');
@@ -111,6 +123,8 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await p.evaluate(() => window.__data().rotation.order.slice().sort().join() === 'a1,a2'), 'only selected members have turns');
   ok(await p.locator('.turn-start').count() === 0, 'running schedule requires reset before redraw');
   ok(await p.evaluate(() => window.__data().rotation.queue[1] === 'a2'), 'reserved second place');
+  ok(await p.evaluate(() => !('pins' in window.__data().rotation) && !!window.__data().rotation.share), 'no priority list on shared document');
+  ok(await p.locator('.turn-slot').count() === 1, 'leader sees private priority');
   await p.selectOption('#turn-member','a0');
   await p.click('.turn-apply');
   await p.waitForFunction(() => window.__data().rotation.queue.length === 3);
@@ -120,6 +134,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.click('.turn-reset');
   await p.waitForSelector('.turn-start');
   ok(await p.locator('.turn-start').isDisabled(), 'reset clears selection');
+  ok(await p.evaluate(() => !window.__data().rotation.share), 'reset revokes viewer link');
   await p.click('.turn-tabs button:first-child');
   ok(await p.locator('.daynav').count() === 1, 'existing chest records still accessible');
   for (const width of [320, 390, 1280]) {

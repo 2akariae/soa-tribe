@@ -18,6 +18,13 @@ const ids = ["a","b","c","d","e"];
 const { arrangeTurns, resetRotation, appendTurn } = vm.runInNewContext(
   code + "\n;({arrangeTurns,resetRotation,appendTurn})", {...env});
 const pool = [...ids,"f","g"];
+const fb = fs.readFileSync(require.resolve("../firebase.js"),"utf8");
+const project = vm.runInNewContext(fb.slice(fb.indexOf("function turnView("),fb.indexOf("const key =")) + "\nturnView");
+const view = project([{id:"a",name:"A",weid:"987654"},{id:"b",name:"B",weid:"45678"},
+  {id:"c",name:"A",weid:"987321"}],{queue:["b","a","c"],week:wk,pins:[{id:"a",place:2}],history:[{points:1}]});
+assert.deepEqual(JSON.parse(JSON.stringify(view)),{names:["B","A · …654","A · …321"],phase:"running",week:wk});
+assert.equal(project([],{waiting:true}).phase,"waiting");
+assert.equal(project([],{queue:[]}).phase,"done");
 for (let i=0;i<30;i++) {
   const order = arrangeTurns(pool,[{id:"a",place:3},{id:"b",place:6}]);
   assert.equal(order[2],"a");
