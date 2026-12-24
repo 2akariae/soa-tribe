@@ -1055,17 +1055,18 @@ function MemberSheet({ id, onClose }) {
       canEdit && !isL && h(ConfirmBtn, { icon: "Trash2", label: "حذف التسجيل (خطأ إدخال)", onConfirm: remove })),
     warns.length ? h("div", null, h("h3", { className: "h-sec", style: { fontSize: 15, marginBottom: 6 } }, "سجل الإنذارات"), h("div", { className: "card card-flush divide" }, warns.slice(0, 5).map((w) => h("div", { key: w.id, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name", style: { whiteSpace: "normal" } }, w.reason), h("div", { className: "lr-sub" }, fmtFull(w.date), " · بواسطة ", w.by)))))) : null);
 }
-function MemberCard({ row, low, onOpen }) {
+function MemberCard({ row, low, onOpen, podium }) {
   const { m, pts, steal, warns } = row;
   const mark = m.leader ? "Crown" : m.rank === "عضو" ? null : "Shield";
   const label = m.fake ? "وهمي" : pts === null ? "غير مسجّل" : low ? "تحذير" : "نشط";
   const tone = m.fake ? "fake" : pts === null ? "mute" : low ? "danger" : "ok";
   const stat = (n, title, value, color = "") => h("span", { className: "member-value " + color },
     h(Icon, { n, size: 15 }), h("span", null, title), h("b", null, value));
-  return h("button", { type: "button", className: "mcard" + (low ? " low" : "") + (m.leader ? " chief" : ""),
+  return h("button", { type: "button", className: "mcard" + (low ? " low" : "") + (m.leader ? " chief" : "") + (podium ? " podium podium-" + podium : ""),
     onClick: () => onOpen(m.id), "aria-haspopup": "dialog" },
     h("span", { className: "person" },
-      h("span", { className: "avatar", "aria-hidden": true }, mark ? h(Icon, { n: mark, size: 22 }) : initial(m.name)),
+      h("span", { className: "avatar", "aria-hidden": true },
+        podium ? h("b", { className: "podium-num" }, podium) : mark ? h(Icon, { n: mark, size: 22 }) : initial(m.name)),
       h("span", { className: "person-text" },
         h("bdi", { className: "mc-name" }, m.name),
         m.fake && h("small", {className:"owner-label t-gold"}, row.owner ? h(React.Fragment, null, "الأصلي · ", h("bdi", null, row.owner.name), " · ", h("bdi", null, row.owner.weid)) : "الحساب الأصلي غير محدد"),
@@ -1150,12 +1151,13 @@ function Home({ openMember, go, view }) {
     h(Alerts, { go: key => key === "bad" ? filter("bad") : go(key) }),
     db.demo ? h("div", { className: "note gold" }, h(Icon, { n: "Info", size: 20 }), h("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? h("div", { style: { marginTop: 8 } }, askClear ? h("div", { className: "row" }, h(Btn, { kind: "danger", className: "btn-sm", icon: "Trash2", onClick: clearDemo }, "تأكيد المسح"), h(Btn, { className: "btn-sm", onClick: () => setAskClear(false) }, "إلغاء")) : h(Btn, { className: "btn-sm", icon: "Trash2", onClick: () => setAskClear(true) }, "مسح البيانات التجريبية")) : null)) : null, counts.fake ? h("div", { className: "note warn" }, h(Icon, { n: "UserX", size: 20 }), h("div", { style: { flex: 1 } }, counts.fake, " حساب وهمي معلّم في قائمة الأعضاء. يظهر هذا التنبيه لجميع المشرفين."), h(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("fake") }, "عرض الحسابات")) : null,
     recorded.length ? h("div", { className: "sub" }, "متوسط النشاط هذا الأسبوع ", h("b", { className: "mono t-gold" }, nf(avg))) : null,
-    h("div", { className: "directory-actions" },
-      h(SearchBox, { id: "member-search", value: q, onChange: setQ }),
-      can.members(me) ? h(Btn, { kind: "gold", icon: "UserPlus", onClick: () => go("recruit"), "aria-label": "تسجيل عضو جديد" }, "إضافة") : null),
-    h("div", { className: "chips", role: "group", "aria-label": "تصفية الأعضاء" },
-      filters.map(([k,l]) => h("button", { type: "button", key: k, className: "chip" + (ff === k ? " on" : ""),
-        "aria-pressed": ff === k, onClick: () => setF(k) }, l, h("b", null, counts[k])))),
+    h("div", { className: "sticky-bar" },
+      h("div", { className: "directory-actions" },
+        h(SearchBox, { id: "member-search", value: q, onChange: setQ }),
+        can.members(me) ? h(Btn, { kind: "gold", icon: "UserPlus", onClick: () => go("recruit"), "aria-label": "تسجيل عضو جديد" }, "إضافة") : null),
+      h("div", { className: "chips", role: "group", "aria-label": "تصفية الأعضاء" },
+        filters.map(([k,l]) => h("button", { type: "button", key: k, className: "chip" + (ff === k ? " on" : ""),
+          "aria-pressed": ff === k, onClick: () => setF(k) }, l, h("b", null, counts[k]))))),
     h("div", { className: "roster-tools" },
       h("span", { role: "status" }, "النتائج ", shown.length, " / ", rows.length),
       h("label", { className: "sort-control" },
@@ -1167,7 +1169,10 @@ function Home({ openMember, go, view }) {
       h("button", { type: "button", className: "icon-btn density", "aria-label": "عرض مختصر",
         "aria-pressed": compact, onClick: () => setCompact(!compact) }, h(Icon, { n: compact ? "LayoutGrid" : "List" }))),
     shown.length ? h("div", { className: "roster-grid" + (compact ? " compact" : "") },
-      shown.map(row => h(MemberCard, { key: row.m.id, row, low: low(row), onOpen: openMember }))) :
+      shown.map((row, idx) => h(MemberCard, {
+        key: row.m.id, row, low: low(row), onOpen: openMember,
+        podium: sortBy === "act_desc" && ff === "all" && !q.trim() && row.pts !== null && idx < 3 ? idx + 1 : 0
+      }))) :
       rows.length ? h("div", { className: "empty" },
         h(Icon, { n: "Search", size: 30 }), h("b", null, "لا نتائج مطابقة"),
         h(Btn, { icon: "RotateCcw", onClick: () => filter("all") }, "عرض الكل")) :
@@ -1232,10 +1237,12 @@ function Stealing() {
     }
     notify("صُفّرت كل السرقات");
   };
+  const stealSummaryText = () => `إجمالي سرقات أسبوع ${fmtShort(wk)}: ${total}\nالإجمالي الكلي للقبيلة: ${allTotal}`;
   return h(React.Fragment, null, h(WeekNav, { wk, setWk }), h("div", { className: "hero-total" }, h("span", { className: "sub" }, wk === cw ? "مجموع سرقات هذا الأسبوع" : "مجموع سرقات هذا الأسبوع المحدد"), h("span", { className: "big gold-text" }, h(AnimatedNum, { value: total })), h("div", { className: "hero-sub" }, h("div", null, h("small", null, "كل الأسابيع"), h("strong", null, h(AnimatedNum, { value: allTotal }))), h("div", null, h("small", null, "أعضاء لديهم سرقات"), h("strong", null, h(AnimatedNum, { value: holders })))), h("div", { className: "hero-actions" },
       h(Btn, { className: "btn-sm", icon: "List", onClick: () => setDetail(true) }, "التفاصيل"),
-      h(Btn, { className: "btn-sm", icon: "Copy", onClick: () => copyText(`إجمالي سرقات أسبوع ${fmtShort(wk)}: ${total}\nالإجمالي الكلي للقبيلة: ${allTotal}`, notify) }, "نسخ الملخص"))),
-    !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن السرقات لتعديل الأعداد.") : null, edit ? h("details", { className: "reset-tools" }, h("summary", null, h(Icon, { n: "RotateCcw", size: 16 }), "خيارات التصفير", h(Icon, { n: "ChevronDown", size: 16 })), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير هذا الأسبوع", onConfirm: resetWeek }), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير الكل", onConfirm: resetAll })) : null, h(SearchBox, { id: "steal-search", value: q, onChange: setQ }), members.length === 0 ? h(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) : h("div", { className: "card card-flush divide" }, shown.map((m) => h("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, m.name), h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? h("div", { className: "stepper" }, h("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))) }, h(Icon, { n: "Minus", size: 18 })), h("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), h("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))) }, h(Icon, { n: "Plus", size: 18 }))) : h("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? h(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, h("div", { className: "form" }, h("div", { className: "note" }, h(Icon, { n: "Info", size: 20 }), h("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? h("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : h("div", { className: "card card-flush divide" }, periods.map((p) => h("div", { key: p.k, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, p.label), p.legacy ? h("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), h("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), h("div", { className: "row", style: { justifyContent: "space-between" } }, h("span", { className: "sub" }, "المجموع الكلي"), h("strong", { className: "mono" }, nf(stealAll(db)))))) : null);
+      h(Btn, { className: "btn-sm", icon: "Copy", onClick: () => copyText(stealSummaryText(), notify) }, "نسخ الملخص"),
+      h(Btn, { className: "btn-sm", icon: "Share2", onClick: () => window.open("https://wa.me/?text=" + encodeURIComponent(stealSummaryText()), "_blank", "noopener") }, "واتساب"))),
+    !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن السرقات لتعديل الأعداد.") : null, edit ? h("details", { className: "reset-tools" }, h("summary", null, h(Icon, { n: "RotateCcw", size: 16 }), "خيارات التصفير", h(Icon, { n: "ChevronDown", size: 16 })), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير هذا الأسبوع", onConfirm: resetWeek }), h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير الكل", onConfirm: resetAll })) : null, h("div", { className: "sticky-bar" }, h(SearchBox, { id: "steal-search", value: q, onChange: setQ })), members.length === 0 ? h(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) : h("div", { className: "card card-flush divide" }, shown.map((m) => h("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, m.name), h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? h("div", { className: "gacha-ctrl" }, h("div", { className: "stepper" }, h("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))) }, h(Icon, { n: "Minus", size: 18 })), h("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), h("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))) }, h(Icon, { n: "Plus", size: 18 }))), h("button", { type: "button", className: "gacha-fill", disabled: cnt(m.id) >= 999, "aria-label": `زيادة 2 لـ ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, cnt(m.id) + 2))) }, "+2")) : h("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? h(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, h("div", { className: "form" }, h("div", { className: "note" }, h(Icon, { n: "Info", size: 20 }), h("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? h("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : h("div", { className: "card card-flush divide" }, periods.map((p) => h("div", { key: p.k, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, p.label), p.legacy ? h("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), h("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), h("div", { className: "row", style: { justifyContent: "space-between" } }, h("span", { className: "sub" }, "المجموع الكلي"), h("strong", { className: "mono" }, nf(stealAll(db)))))) : null);
 }
 // Free opt-in turn schedule. Only the initial order is shuffled.
 const ROTATION_TARGET = 1500;
@@ -1678,7 +1685,7 @@ function GachaPanel() {
     dr.reset();
     notify("صُفّرت بطاقات غاتشا هذا الأسبوع");
   };
-  const copySummary = () => {
+  const gachaSummaryText = () => {
     const lines = [
       `💎 غاتشا أسبوع ${fmtShort(wk)} – ${fmtShort(addDays(wk, 7))}`,
       `الشرط: ${GACHA_TARGET} كارت للصندوق النادر`,
@@ -1689,8 +1696,9 @@ function GachaPanel() {
       lines.push("", `قيد التقدم (${inProgress.length}):`);
       inProgress.forEach((m) => lines.push(`• ${m.name} (${cnt(m.id)}/${GACHA_TARGET})`));
     }
-    copyText(lines.join("\n"), notify);
+    return lines.join("\n");
   };
+  const copySummary = () => copyText(gachaSummaryText(), notify);
   const filterChip = (k, label, count) => h("button", {
     type: "button", key: k, className: "chip" + (flt === k ? " on" : ""),
     "aria-pressed": flt === k, onClick: () => setFlt(k)
@@ -1704,17 +1712,19 @@ function GachaPanel() {
         h("div", null, h("small", null, "مجموع الكروت"), h("strong", null, h(AnimatedNum, { value: totalCards }))),
         h("div", null, h("small", null, "قيد التقدم"), h("strong", null, h(AnimatedNum, { value: inProgress.length })))),
       h("div", { className: "hero-actions" },
-        h(Btn, { className: "btn-sm", icon: "Copy", onClick: copySummary }, "نسخ الملخص"))),
+        h(Btn, { className: "btn-sm", icon: "Copy", onClick: copySummary }, "نسخ الملخص"),
+        h(Btn, { className: "btn-sm", icon: "Share2", onClick: () => window.open("https://wa.me/?text=" + encodeURIComponent(gachaSummaryText()), "_blank", "noopener") }, "واتساب"))),
     !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن الصناديق لتعديل بطاقات الغاتشا.") : null,
     edit ? h("details", { className: "reset-tools" },
       h("summary", null, h(Icon, { n: "RotateCcw", size: 16 }), "خيارات التصفير", h(Icon, { n: "ChevronDown", size: 16 })),
       h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير غاتشا هذا الأسبوع", onConfirm: resetWeek })) : null,
-    h("div", { className: "chips", role: "group", "aria-label": "تصفية الغاتشا" },
-      filterChip("all", "الكل", members.length),
-      filterChip("eligible", "مؤهل (18+)", eligible.length),
-      filterChip("progress", "قيد التقدم", inProgress.length),
-      filterChip("none", "لم يشترِ", none.length)),
-    h(SearchBox, { id: "gacha-search", value: q, onChange: setQ }),
+    h("div", { className: "sticky-bar" },
+      h("div", { className: "chips", role: "group", "aria-label": "تصفية الغاتشا" },
+        filterChip("all", "الكل", members.length),
+        filterChip("eligible", "مؤهل (18+)", eligible.length),
+        filterChip("progress", "قيد التقدم", inProgress.length),
+        filterChip("none", "لم يشترِ", none.length)),
+      h(SearchBox, { id: "gacha-search", value: q, onChange: setQ })),
     members.length === 0 ? h(Empty, { icon: "Gem", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) :
     !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) :
     h("div", { className: "card card-flush divide" }, shown.map((m) => {
@@ -2269,6 +2279,13 @@ const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "gach
 function Centered({ children }) {
   return /* @__PURE__ */ React.createElement("div", { style: { minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center", color: "var(--muted)" } }, children);
 }
+function SkeletonScreen() {
+  return h("div", { className: "skel-screen gutter col", role: "status", "aria-label": "جارٍ التحميل" },
+    h("div", { className: "skel-head" }, h("i", { className: "skel skel-circle" }), h("div", { className: "skel-stack" }, h("i", { className: "skel skel-lg" }), h("i", { className: "skel skel-sm" }))),
+    h("div", { className: "skel-hero skel" }),
+    h("div", { className: "skel-chips" }, h("i", { className: "skel" }), h("i", { className: "skel" }), h("i", { className: "skel" })),
+    [0, 1, 2, 3].map((k) => h("div", { key: k, className: "skel-card skel" })));
+}
 function App() {
   const FB = window.FB;
   const [db, setDb] = useState(emptyDb);
@@ -2483,9 +2500,9 @@ function App() {
     setTab("home");
   };
   if (fatal) return /* @__PURE__ */ React.createElement(Centered, null, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 36, className: "t-danger" }), /* @__PURE__ */ React.createElement("div", { style: { maxWidth: 360 } }, fatal), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-gold", onClick: onLogout }, "تسجيل الخروج"));
-  if (setupDone === null || authUid === void 0) return /* @__PURE__ */ React.createElement(Centered, null, /* @__PURE__ */ React.createElement("span", { className: "loader" }), "جارٍ التحميل...");
+  if (setupDone === null || authUid === void 0) return h(SkeletonScreen, null);
   if (!authUid) return setupDone ? /* @__PURE__ */ React.createElement(Login, { db, onLogin, onFail }) : /* @__PURE__ */ React.createElement(Setup, { onCreate: onSetup, error: setupErr });
-  if (!ready.data || !ready.users) return /* @__PURE__ */ React.createElement(Centered, null, /* @__PURE__ */ React.createElement("span", { className: "loader" }), "جارٍ التحميل...");
+  if (!ready.data || !ready.users) return h(SkeletonScreen, null);
   if (!me) return /* @__PURE__ */ React.createElement(Centered, null, "هذا الحساب غير مفعّل أو تم حذفه.", /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-gold", onClick: onLogout }, "خروج"));
   const page = tab === "more" && sub ? sub : tab;
   const currentRoute = () => ({ tab, sub, y: window.scrollY });

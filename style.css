@@ -1179,3 +1179,42 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after{animation:none!important}
   .chest-card:hover{transform:none!important}
 }
+
+/* Skeleton loading screen */
+.skel-screen{min-height:100vh;padding-top:18px;display:flex;flex-direction:column;gap:14px}
+.skel-head{display:flex;align-items:center;gap:12px}
+.skel-stack{display:flex;flex-direction:column;gap:7px;flex:1}
+.skel{position:relative;overflow:hidden;border-radius:14px;background:rgba(var(--accent-rgb),.06)}
+.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(var(--accent-rgb),.12) 50%,transparent 80%);transform:translateX(-100%);animation:skel-sweep 1.35s ease-in-out infinite}
+.skel-circle{width:42px;height:42px;border-radius:50%;flex:none}
+.skel-lg{width:46%;height:16px;border-radius:8px}
+.skel-sm{width:28%;height:11px;border-radius:6px}
+.skel-hero{height:132px;border-radius:20px}
+.skel-chips{display:flex;gap:8px}
+.skel-chips i{height:34px;flex:1;border-radius:99px}
+.skel-card{height:84px;border-radius:20px}
+@keyframes skel-sweep{to{transform:translateX(100%)}}
+
+/* Sticky search & filters */
+.sticky-bar{position:sticky;top:calc(60px + env(safe-area-inset-top,0px));z-index:20;display:flex;flex-direction:column;gap:10px;padding-block:8px;margin-inline:-16px;padding-inline:16px;background:rgba(7,8,11,.88);backdrop-filter:blur(14px);border-bottom:1px solid rgba(var(--accent-rgb),.08)}
+
+/* Top 3 podium styling */
+.podium-num{font:700 17px/1 var(--font-body);font-variant-numeric:tabular-nums}
+.mcard.podium-1{border-color:rgba(240,196,105,.52);box-shadow:0 12px 30px -22px rgba(240,196,105,.45),inset 0 1px rgba(255,227,165,.18)}
+.mcard.podium-1 .avatar{background:linear-gradient(145deg,#5a4319,#2c2210);color:#ffe4a8;border-color:rgba(240,196,105,.55)}
+.mcard.podium-2{border-color:rgba(209,216,227,.45);box-shadow:0 12px 28px -22px rgba(209,216,227,.35),inset 0 1px rgba(241,244,249,.16)}
+.mcard.podium-2 .avatar{background:linear-gradient(145deg,#434a57,#21252d);color:#f1f4f9;border-color:rgba(209,216,227,.5)}
+.mcard.podium-3{border-color:rgba(197,138,87,.45);box-shadow:0 12px 28px -22px rgba(197,138,87,.35),inset 0 1px rgba(197,138,87,.14)}
+.mcard.podium-3 .avatar{background:linear-gradient(145deg,#4f3320,#261910);color:#f2c9a6;border-color:rgba(197,138,87,.5)}
+
+/* Unified platinum/obsidian theme on login & turn views */
+.login{background:radial-gradient(ellipse 440px 380px at 50% 18%,rgba(var(--accent-rgb),.11),transparent),var(--bg)}
+.login-card{border-color:rgba(var(--accent-rgb),.2)}
+.login .auth-mark{color:var(--gold-hi);text-shadow:0 3px 22px rgba(var(--accent-rgb),.24)}
+.turn-view{background:radial-gradient(ellipse 480px 430px at 50% 150px,rgba(var(--accent-rgb),.1),transparent),var(--bg)}
+.turn-view .auth-mark{color:var(--gold-hi);text-shadow:0 2px 18px rgba(var(--accent-rgb),.24)}
+.turn-view .view-hero h1{color:var(--gold-hi)}
+.turn-view .turn-index{background:rgba(var(--accent-rgb),.12);color:var(--gold-hi)}
+.turn-view li:first-child .turn-index{background:var(--gold-hi);color:var(--on-accent)}
+
+@media(prefers-reduced-motion:reduce){.skel::after{animation:none!important}}
