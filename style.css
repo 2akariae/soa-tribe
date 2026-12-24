@@ -1110,7 +1110,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .night-stage::before,.night-stage::after{content:"";position:absolute;inset:0;opacity:0}
 .night-stage::before{background:radial-gradient(ellipse at 50% 40%,#d1e5ff 0%,#6882b599 23%,#192e5280 46%,transparent 75%)}
 .night-stage::after{background:radial-gradient(ellipse at 50% 45%,transparent 25%,#01010377 68%,#000 98%)}
-.night-bolt{position:absolute;width:min(100%,72svh);height:100%;top:0;opacity:0;filter:drop-shadow(0 0 8px #79a3ff)}
+.night-bolt{position:absolute;width:min(100%,72svh);height:100%;top:0;opacity:0;filter:drop-shadow(0 0 3px #abd6ff) drop-shadow(0 0 11px #79a3ff)}
 .night-stage .gate-brand{position:relative;z-index:1;gap:clamp(16px,3svh,32px)}
 
 .night-stage .logo-img{width:min(54vw,23svh,220px)!important;height:auto!important;aspect-ratio:.8316;isolation:isolate}

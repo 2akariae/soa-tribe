@@ -593,15 +593,12 @@ function Splash({ onDone }) {
   useEffect(()=>()=>{audio.current?.close();audio.current=null;},[]);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
   const finish = () => {
-    try { sessionStorage.setItem("soa_intro_seen", "1"); } catch (e) {}
     document.documentElement.classList.remove("booting");
     onDone();
   };
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    let seen = false;
-    try { seen = sessionStorage.getItem("soa_intro_seen") === "1"; } catch (e) {}
-    if (motion.matches || seen) { finish(); return; }
+    if (motion.matches) { finish(); return; }
     let cancelled = false;
     const photo = new Image();
     photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
