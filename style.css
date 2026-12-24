@@ -1217,4 +1217,8 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .turn-view .turn-index{background:rgba(var(--accent-rgb),.12);color:var(--gold-hi)}
 .turn-view li:first-child .turn-index{background:var(--gold-hi);color:var(--on-accent)}
 
-@media(prefers-reduced-motion:reduce){.skel::after{animation:none!important}}
+@media(prefers-reduced-motion:reduce){
+  .turn-pill{transition:none!important}
+  .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
+  .chest-card:hover{transform:none!important}
+}
