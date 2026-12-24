@@ -1,5 +1,5 @@
 // Service worker: shell offline. network-first (bach l-update dima yw9a3 mn ba3d deploy)
-const C = "soa-shell-v23";
+const C = "soa-shell-v24";
 const SHELL = [
   "/", "/index.html", "/app.js", "/style.css", "/firebase.js", "/firebase-config.js",
   "/soa.svg", "/manifest.webmanifest", "/logo-emblem.webp", "/icon-192.png",
