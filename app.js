@@ -91,6 +91,7 @@ function Logo({ size = 120 }) {
   }));
 }
 const THRESHOLD = 900;
+const GACHA_TARGET = 18;
 const MIN_PW = 6;
 const ROLES = {
   leader: { label: "الرئيس", icon: "Crown" },
@@ -120,7 +121,10 @@ const can = {
 };
 const pad = (n) => String(n).padStart(2, "0");
 const dkey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const todayKey = () => dkey(/* @__PURE__ */ new Date());
+const todayKey = () => {
+  const p = moroccoParts(Date.now());
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+};
 const parseKey = (k) => {
   const [y, m, d] = k.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -159,6 +163,17 @@ const stealAll = (db) => Object.keys(db.stealing).reduce((s, k) => s + sumMember
 const stealPurge = (n) => { const ids = new Set(n.members.map((x) => x.id)); Object.keys(n.stealing).forEach((k) => { Object.keys(n.stealing[k] || {}).forEach((id) => { if (!ids.has(id)) delete n.stealing[k][id]; }); if (!Object.keys(n.stealing[k] || {}).length) delete n.stealing[k]; }); };
 const stealLife = (db, id) => Object.keys(db.stealing).reduce((s, k) => s + (parseInt((db.stealing[k] || {})[id], 10) || 0), 0);
 const stealWeek = (db, wk, id) => parseInt((db.stealing[STEAL_W + wk] || {})[id], 10) || 0;
+const gachaCount = (db, wk, id) => parseInt(((db.gacha || {})[wk] || {})[id], 10) || 0;
+const gachaPurge = (n) => {
+  if (!n.gacha) return;
+  const ids = new Set(n.members.map((x) => x.id));
+  Object.keys(n.gacha).forEach((wk) => {
+    Object.keys(n.gacha[wk] || {}).forEach((id) => {
+      if (!ids.has(id) || !(parseInt(n.gacha[wk][id], 10) > 0)) delete n.gacha[wk][id];
+    });
+    if (!Object.keys(n.gacha[wk] || {}).length) delete n.gacha[wk];
+  });
+};
 const fmt = (k, o) => parseKey(k).toLocaleDateString("ar-u-nu-latn", o);
 const fmtShort = (k) => fmt(k, { day: "numeric", month: "short" });
 const fmtFull = (k) => fmt(k, { day: "numeric", month: "long", year: "numeric" });
@@ -186,7 +201,7 @@ async function copyText(text, notify) {
 }
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString("ar-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
 function emptyDb() {
-  return { demo: false, users: [], members: [], activity: {}, donations: {}, stealing: {}, chests: [], rotation: {}, warnings: [], events: [], attendance: {}, kicks: [], audit: [] };
+  return { demo: false, users: [], members: [], activity: {}, donations: {}, stealing: {}, gacha: {}, chests: [], rotation: {}, warnings: [], events: [], attendance: {}, kicks: [], audit: [] };
 }
 function demoData() {
   const t = todayKey(), w = currentWeekKey(), pw = addDays(w, -7);
@@ -517,12 +532,15 @@ function Splash({ onDone }) {
   useEffect(()=>()=>{audio.current?.close();audio.current=null;},[]);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
   const finish = () => {
+    try { sessionStorage.setItem("soa_intro_seen", "1"); } catch (e) {}
     document.documentElement.classList.remove("booting");
     onDone();
   };
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches) { finish(); return; }
+    let seen = false;
+    try { seen = sessionStorage.getItem("soa_intro_seen") === "1"; } catch (e) {}
+    if (motion.matches || seen) { finish(); return; }
     let cancelled = false;
     const photo = new Image();
     photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
@@ -1538,14 +1556,125 @@ function RotationPanel() {
 }
 
 function Chests() {
-  const [turns, setTurns] = useState(false);
+  const [view, setView] = useState("chests");
   return h(React.Fragment, null,
-    h("div", { className: "seg turn-tabs", role:"group", "aria-label":"الصناديق والأدوار" },
-      h("button", { type:"button", className: turns ? "" : "on", "aria-pressed":!turns, onClick:() => setTurns(false) },
-        h(Icon, { n:"Package", size:18 }), "الصناديق"),
-      h("button", { type:"button", className: turns ? "on" : "", "aria-pressed":turns, onClick:() => setTurns(true) },
-        h(Icon, { n:"RotateCw", size:18 }), "الأدوار · ROLL")),
-    turns ? h(RotationPanel) : h(ChestRecords));
+    h("div", { className: "seg turn-tabs", role: "group", "aria-label": "الصناديق والغاتشا والأدوار" },
+      h("button", { type: "button", className: view === "chests" ? "on" : "", "aria-pressed": view === "chests", onClick: () => setView("chests") },
+        h(Icon, { n: "Package", size: 18 }), "الصناديق"),
+      h("button", { type: "button", className: view === "gacha" ? "on" : "", "aria-pressed": view === "gacha", onClick: () => setView("gacha") },
+        h(Icon, { n: "Gem", size: 18 }), "غاتشا"),
+      h("button", { type: "button", className: view === "turns" ? "on" : "", "aria-pressed": view === "turns", onClick: () => setView("turns") },
+        h(Icon, { n: "RotateCw", size: 18 }), "الأدوار · ROLL")),
+    view === "turns" ? h(RotationPanel) : view === "gacha" ? h(GachaPanel) : h(ChestRecords));
+}
+function GachaPanel() {
+  const { db, me, mutate, notify, drafts } = useApp();
+  const edit = can.chests(me);
+  const [wkSel, setWkSel] = useState(null);
+  const [q, setQ] = useState("");
+  const [flt, setFlt] = useState("all");
+  const cw = currentWeekKey();
+  const wk = wkSel || cw;
+  const setWk = (k) => setWkSel(k >= cw ? null : k);
+  const savedWeek = (db.gacha || {})[wk] || {};
+  const dr = useDraft(savedWeek, wk, "gacha");
+  const members = [...db.members].sort((a, b) => rankIdx(a.rank) - rankIdx(b.rank) || a.name.localeCompare(b.name, "ar"));
+  const cnt = (id) => parseInt(dr.val(id), 10) || 0;
+  const totalCards = members.reduce((s, m) => s + cnt(m.id), 0);
+  const eligible = members.filter((m) => cnt(m.id) >= GACHA_TARGET);
+  const inProgress = members.filter((m) => cnt(m.id) > 0 && cnt(m.id) < GACHA_TARGET);
+  const none = members.filter((m) => cnt(m.id) === 0);
+  const shown = members.filter((m) => {
+    if (!matchQ(m, q)) return false;
+    const c = cnt(m.id);
+    if (flt === "eligible") return c >= GACHA_TARGET;
+    if (flt === "progress") return c > 0 && c < GACHA_TARGET;
+    if (flt === "none") return c === 0;
+    return true;
+  });
+  const save = () => {
+    mutate((n) => {
+      if (!n.gacha) n.gacha = {};
+      if (!n.gacha[wk]) n.gacha[wk] = {};
+      dr.dirty.forEach((id) => {
+        const v = Math.max(0, Math.min(999, parseInt(dr.d[id], 10) || 0));
+        if (v > 0) n.gacha[wk][id] = v;
+        else delete n.gacha[wk][id];
+      });
+      gachaPurge(n);
+    }, `حفظ بطاقات غاتشا أسبوع ${fmtShort(wk)} (مؤهلون: ${eligible.length})`);
+    dr.reset();
+    notify("تم حفظ بطاقات غاتشا الأسبوع");
+  };
+  const resetWeek = () => {
+    const was = Object.values(savedWeek).reduce((a, v) => a + (parseInt(v, 10) || 0), 0);
+    mutate((n) => {
+      if (n.gacha) delete n.gacha[wk];
+    }, `تصفير بطاقات غاتشا أسبوع ${fmtShort(wk)} (كان ${was})`);
+    drafts.current.delete("gacha:" + wk);
+    dr.reset();
+    notify("صُفّرت بطاقات غاتشا هذا الأسبوع");
+  };
+  const copySummary = () => {
+    const lines = [
+      `💎 غاتشا أسبوع ${fmtShort(wk)} – ${fmtShort(addDays(wk, 7))}`,
+      `الشرط: ${GACHA_TARGET} كارت للصندوق النادر`,
+      `المؤهلون (${eligible.length}):`,
+      ...(eligible.length ? eligible.map((m) => `• ${m.name} (${cnt(m.id)}/${GACHA_TARGET})`) : ["• لا أحد بعد"])
+    ];
+    if (inProgress.length) {
+      lines.push("", `قيد التقدم (${inProgress.length}):`);
+      inProgress.forEach((m) => lines.push(`• ${m.name} (${cnt(m.id)}/${GACHA_TARGET})`));
+    }
+    copyText(lines.join("\n"), notify);
+  };
+  const filterChip = (k, label, count) => h("button", {
+    type: "button", key: k, className: "chip" + (flt === k ? " on" : ""),
+    "aria-pressed": flt === k, onClick: () => setFlt(k)
+  }, label, h("b", null, count));
+  return h(React.Fragment, null,
+    h(WeekNav, { wk, setWk }),
+    h("div", { className: "hero-total" },
+      h("span", { className: "sub" }, wk === cw ? `مؤهلون للصندوق النادر (${GACHA_TARGET} كارت غاتشا)` : "مؤهلون في الأسبوع المحدد"),
+      h("span", { className: "big gold-text" }, nf(eligible.length)),
+      h("div", { className: "hero-sub" },
+        h("div", null, h("small", null, "مجموع الكروت"), h("strong", null, nf(totalCards))),
+        h("div", null, h("small", null, "قيد التقدم"), h("strong", null, nf(inProgress.length)))),
+      h("div", { className: "hero-actions" },
+        h(Btn, { className: "btn-sm", icon: "Copy", onClick: copySummary }, "نسخ الملخص"))),
+    !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن الصناديق لتعديل بطاقات الغاتشا.") : null,
+    edit ? h("details", { className: "reset-tools" },
+      h("summary", null, h(Icon, { n: "RotateCcw", size: 16 }), "خيارات التصفير", h(Icon, { n: "ChevronDown", size: 16 })),
+      h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير غاتشا هذا الأسبوع", onConfirm: resetWeek })) : null,
+    h("div", { className: "chips", role: "group", "aria-label": "تصفية الغاتشا" },
+      filterChip("all", "الكل", members.length),
+      filterChip("eligible", "مؤهل (18+)", eligible.length),
+      filterChip("progress", "قيد التقدم", inProgress.length),
+      filterChip("none", "لم يشترِ", none.length)),
+    h(SearchBox, { id: "gacha-search", value: q, onChange: setQ }),
+    members.length === 0 ? h(Empty, { icon: "Gem", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) :
+    !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) :
+    h("div", { className: "card card-flush divide" }, shown.map((m) => {
+      const c = cnt(m.id);
+      const ok = c >= GACHA_TARGET;
+      const pct = Math.min(100, Math.round((c / GACHA_TARGET) * 100));
+      const rem = Math.max(0, GACHA_TARGET - c);
+      return h("div", { key: m.id, className: "list-row gacha-row" + (dr.dirty.includes(m.id) ? " dirty" : "") + (ok ? " gacha-ok" : "") },
+        h("div", { className: "lr-main" },
+          h("div", { className: "lr-name gacha-name" },
+            h("bdi", null, m.name),
+            ok ? h(Badge, { tone: "ok", icon: "Check" }, "مؤهل") : c > 0 ? h("small", { className: "gacha-rem" }, `باقي ${rem}`) : null),
+          h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "mono" }, `${c}/${GACHA_TARGET}`)),
+          h("div", { className: "gacha-bar", "aria-hidden": true }, h("i", { style: { width: pct + "%" } }))),
+        edit ? h("div", { className: "gacha-ctrl" },
+          h("div", { className: "stepper" },
+            h("button", { type: "button", className: "step", disabled: !c, "aria-label": `إنقاص ${m.name}`, onClick: () => dr.set(m.id, String(Math.max(0, c - 1))) }, h(Icon, { n: "Minus", size: 18 })),
+            h("input", { id: `gc-${m.id}`, inputMode: "numeric", "aria-label": `كروت غاتشا ${m.name}`, placeholder: "0", onFocus: (e) => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }),
+            h("button", { type: "button", className: "step plus", disabled: c >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => dr.set(m.id, String(Math.min(999, c + 1))) }, h(Icon, { n: "Plus", size: 18 }))),
+          !ok ? h("button", { type: "button", className: "gacha-fill", onClick: () => dr.set(m.id, String(GACHA_TARGET)), "aria-label": `ضبط ${m.name} على ${GACHA_TARGET}` }, "18") : null) :
+        h("strong", { className: "mono " + (ok ? "t-ok" : "t-gold"), style: { fontSize: 18 } }, `${c}/${GACHA_TARGET}`));
+    })),
+    h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الغاتشا" }));
 }
 function ChestRecords() {
   const { db, me, mutate, notify } = useApp();
@@ -1912,7 +2041,7 @@ function Audit() {
   } }), /* @__PURE__ */ React.createElement("div", { className: "chips", style: { display: "flex", gap: 8, overflowX: "auto", paddingBlock: 2 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: `chip ${who === "all" ? "on" : ""}`, onClick: () => setWho("all") }, "\u0627\u0644\u0643\u0644"), names.map((n) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n, className: `chip ${who === n ? "on" : ""}`, onClick: () => setWho(n) }, n))), /* @__PURE__ */ React.createElement("div", { className: "sub" }, list.length, " \u0645\u0646 ", db.audit.length, " \u0639\u0645\u0644\u064A\u0629"), list.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "\u0644\u0627 \u0646\u062A\u0627\u0626\u062C" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, list.slice(0, lim).map((a) => /* @__PURE__ */ React.createElement("div", { key: a.id, className: "list-row", style: { alignItems: "flex-start" } }, /* @__PURE__ */ React.createElement("span", { className: "menu-ico", style: { width: 36, height: 36 } }, /* @__PURE__ */ React.createElement(Icon, { n: R(a.role).icon, size: 17 })), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14 } }, a.text), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, a.by, " \xB7 ", fmtTs(a.ts)))))), list.length > lim ? /* @__PURE__ */ React.createElement(Btn, { className: "btn-block", onClick: () => setLim(lim + 60) }, "\u0639\u0631\u0636 \u0627\u0644\u0645\u0632\u064A\u062F") : null);
 }
 const BACKUP_ARR = ["members", "warnings", "events", "kicks", "chests", "audit"];
-const BACKUP_OBJ = ["activity", "donations", "stealing", "attendance", "rotation"];
+const BACKUP_OBJ = ["activity", "donations", "stealing", "gacha", "attendance", "rotation"];
 function Backup() {
   const { db, mutate, notify } = useApp();
   const [pending, setPending] = useState(null);
@@ -2072,7 +2201,7 @@ const TITLES = {
   report: "تقرير الأسبوع",
   backup: "نسخة احتياطية"
 };
-const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "chests", "rotation", "warnings", "events", "attendance", "kicks", "audit"];
+const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "gacha", "chests", "rotation", "warnings", "events", "attendance", "kicks", "audit"];
 function Centered({ children }) {
   return /* @__PURE__ */ React.createElement("div", { style: { minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center", color: "var(--muted)" } }, children);
 }
@@ -2109,6 +2238,23 @@ function App() {
   const [saveState, setSaveState] = useState("saved");
   const pendingSaves = useRef(0);
   const failedSave = useRef(false);
+  const failedPatch = useRef(null);
+  const hasDirtyDrafts = () => {
+    for (const v of drafts.current.values()) {
+      if (v && Object.keys(v).length > 0) return true;
+    }
+    return false;
+  };
+  useEffect(() => {
+    const onUnload = (e) => {
+      if (hasDirtyDrafts() || pendingSaves.current > 0 || failedSave.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, []);
   const [, setTick] = useState(0);
   useEffect(() => { const id = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(id); }, []);
   useEffect(() => {
@@ -2181,14 +2327,34 @@ function App() {
       if (pendingSaves.current === 0) failedSave.current = false;
       pendingSaves.current += 1;
       setSaveState("saving");
-      FB.save(patch).catch((e) => {
+      FB.save(patch).then(() => {
+        if (failedPatch.current) failedPatch.current = null;
+      }).catch((e) => {
         failedSave.current = true;
+        failedPatch.current = { ...(failedPatch.current || {}), ...patch };
         notify(FB.errMsg(e), "warn");
       }).finally(() => {
         pendingSaves.current = Math.max(0, pendingSaves.current - 1);
         if (pendingSaves.current === 0) setSaveState(failedSave.current ? "error" : "saved");
       });
     }
+  };
+  const retrySave = () => {
+    const patch = failedPatch.current;
+    if (!patch || !Object.keys(patch).length) return;
+    pendingSaves.current += 1;
+    failedSave.current = false;
+    setSaveState("saving");
+    FB.save(patch).then(() => {
+      failedPatch.current = null;
+      notify("تمت إعادة الحفظ بنجاح");
+    }).catch((e) => {
+      failedSave.current = true;
+      notify(FB.errMsg(e), "warn");
+    }).finally(() => {
+      pendingSaves.current = Math.max(0, pendingSaves.current - 1);
+      if (pendingSaves.current === 0) setSaveState(failedSave.current ? "error" : "saved");
+    });
   };
   useEffect(() => {
     if (!me || me.role !== "leader" || !ready.data) return;
@@ -2320,7 +2486,12 @@ function App() {
             h("span", { className: "sync-state " + (!online ? "is-offline" : "is-" + saveState), role: "status" },
               h("i", { "aria-hidden": true }), sync))),
         h("div", { className: "role-chip" }, h(Icon, { n: R(me.role).icon, size: 16 }), R(me.role).label))),
-    h("main", { className: "main gutter col" + (returning.current ? " returning" : ""), key: page, "data-page": page }, body),
+    h("main", { className: "main gutter col" + (returning.current ? " returning" : ""), key: page, "data-page": page },
+      saveState === "error" ? h("div", { className: "note warn save-error-banner", role: "alert" },
+        h(Icon, { n: "AlertTriangle", size: 18 }),
+        h("span", { style: { flex: 1 } }, "تعذّر حفظ آخر التعديلات. تحقق من الاتصال ثم أعد المحاولة."),
+        h(Btn, { kind: "gold", className: "btn-sm", icon: "RotateCw", onClick: retrySave }, "إعادة المحاولة")) : null,
+      body),
     h("nav", { className: "nav", "aria-label": "التنقل الرئيسي" },
       h("div", { className: "nav-in col", style: { "--selected": NAV.findIndex(n => n.k === tab) } },
         h("div", { className: "nav-slider", "aria-hidden": true }),
