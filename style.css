@@ -1281,105 +1281,123 @@ body::after{background:linear-gradient(180deg,transparent,rgba(6,7,9,.85));heigh
 }
 
 /* =====================================================================
-   Anti-slop pass: calm, tactile, editorial motion (zero idle noise)
+   Balanced premium pass: soft eye-comfortable colors + gentle ambient glow
    ===================================================================== */
 :root{
   --ease-calm:cubic-bezier(.22,1,.36,1);
-  --surface-0:#07080b;
-  --surface-1:#101217;
-  --surface-2:#171a22;
-  --hairline:rgba(255,255,255,.075);
-  --hairline-strong:rgba(255,255,255,.14);
+  --bg:#080a0f;
+  --surface-0:#080a0f;
+  --surface-1:#11141c;
+  --surface-2:#181c26;
+  --text:#e6e8ee;
+  --muted:#9299a8;
+  --gold:#cbd2df;
+  --gold-hi:#edf0f6;
+  --gold-lo:#7c8596;
+  --accent-rgb:203,210,223;
+  --glow-calm:rgba(195,208,232,.22);
+  --glow-soft:rgba(195,208,232,.11);
+  --hairline:rgba(203,210,223,.09);
+  --hairline-strong:rgba(203,210,223,.18);
 }
-/* Stop repetitive infinite shine/float/shift loops so the eye rests */
-.btn-gold::after,
-.hero-total .big,
-.chest-card.tier-rare::after,
-.gacha-ok .gacha-bar i::after,
-.hof-rank.hof-1::after,
-.empty svg{
-  animation:none!important;
+body{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(65% 42% at 50% -8%,rgba(148,166,204,.11),transparent 70%),
+    radial-gradient(40% 32% at 100% 45%,rgba(116,136,184,.07),transparent 70%),
+    radial-gradient(36% 28% at 0% 88%,rgba(160,174,204,.055),transparent 70%);
 }
-.btn-gold::after,
-.chest-card.tier-rare::after,
-.gacha-ok .gacha-bar i::after,
-.hof-rank.hof-1::after{
-  opacity:0;
-}
-/* Keep subtle rare chest sweep only on hover (intent-driven) */
-@media(hover:hover){
-  .chest-card:hover::after{opacity:1;transform:translateX(130%);transition:transform .6s var(--ease-calm),opacity .25s ease}
-}
-/* Clean elevation & hairline borders instead of glowing shadows */
+/* Comfortable surfaces with gentle inner light & soft depth */
 .card,.mcard,.tier,.strip,.daynav,.chest-hero{
-  background:var(--surface-1);
+  background:linear-gradient(165deg,rgba(23,27,36,.92),rgba(15,18,25,.95));
   border:1px solid var(--hairline);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 26px -22px rgba(0,0,0,.9);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 12px 28px -20px rgba(0,0,0,.9),0 0 24px -18px var(--glow-soft);
+  transition:border-color .28s var(--ease-calm),box-shadow .28s var(--ease-calm),transform .24s var(--ease-calm);
 }
 .mcard:hover,.card:hover,.list-row:hover{
   border-color:var(--hairline-strong);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 30px -22px rgba(0,0,0,.95);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 32px -20px rgba(0,0,0,.92),0 0 26px -12px var(--glow-calm);
 }
-/* Deliberate, non-bouncy transitions */
+/* Keep smooth movement with gentle easing */
 .btn,.chip,.seg button,.mcard,.card,.menu-item,.turn-pill,.nav-slider,.input,.search,.stepper .step{
   transition-timing-function:var(--ease-calm)!important;
 }
 .btn:active,.mcard:active,.chip:active,.stepper .step:active{
-  transform:scale(.985);
+  transform:scale(.975);
 }
+/* Comfortable platinum primary button with soft ambient glow */
 .btn-gold{
-  background:linear-gradient(180deg,#f0f3f8,#cfd5e0);
-  color:#0c0e12;
-  border:1px solid rgba(255,255,255,.35);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 4px 14px -6px rgba(0,0,0,.7);
+  background:linear-gradient(180deg,#e9edf5,#c7cedb);
+  color:#0c0f15;
+  border:1px solid rgba(255,255,255,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 24px -10px var(--glow-calm),0 0 16px -6px var(--glow-soft);
 }
 .btn-gold:hover:not(:disabled){
-  filter:brightness(1.03);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 8px 20px -8px rgba(0,0,0,.8);
+  filter:brightness(1.04);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 28px -8px var(--glow-calm),0 0 22px -4px var(--glow-calm);
 }
-/* Calm header & nav dock (no neon text/icon glow) */
+.btn-gold::after{
+  animation:btn-shine 8s ease-in-out 2s infinite;
+  opacity:.42;
+}
+/* Keep gentle atmospheric shimmer on rare chest, 18/18 gacha bar & #1 HOF */
+.chest-card.tier-rare::after{
+  background:linear-gradient(115deg,transparent 26%,rgba(255,227,165,.18) 50%,transparent 74%);
+  animation:btn-shine 6.8s ease-in-out infinite;
+}
+.gacha-ok .gacha-bar i::after{
+  animation:btn-shine 4.8s ease-in-out infinite;
+  opacity:.65;
+}
+.hof-rank.hof-1::after{
+  animation:btn-shine 5.6s ease-in-out infinite;
+  opacity:.7;
+}
+/* Calm header & floating dock with subtle soft glow on active tab */
 .header{
-  background:rgba(7,8,11,.88);
+  background:rgba(8,10,15,.88);
   backdrop-filter:blur(16px);
   border-bottom:1px solid var(--hairline);
-  box-shadow:none;
+  box-shadow:0 1px 0 rgba(203,210,223,.06);
 }
-.header-title{text-shadow:none;letter-spacing:-.01em}
-.role-chip{box-shadow:none;border:1px solid var(--hairline-strong);background:var(--surface-2)}
-.nav-btn.on{color:var(--gold-hi);text-shadow:none}
-.nav-btn.on svg{filter:none;transform:translateY(-1px)}
-.nav-btn.on::before{box-shadow:none;opacity:.7}
+.header-title{text-shadow:0 0 18px var(--glow-soft);letter-spacing:-.01em}
+.role-chip{border:1px solid var(--hairline-strong);background:var(--surface-2);box-shadow:0 0 18px -8px var(--glow-soft)}
 .nav-in{
-  background:rgba(16,18,23,.88);
+  background:rgba(15,18,26,.86);
   border:1px solid var(--hairline-strong);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -16px rgba(0,0,0,.95);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -16px rgba(0,0,0,.92),0 0 28px -18px var(--glow-calm);
 }
-/* Quiet, crisp active chip & tab pill */
+.nav-btn.on{color:var(--gold-hi);text-shadow:0 0 12px var(--glow-calm)}
+.nav-btn.on svg{filter:drop-shadow(0 0 6px var(--glow-calm));transform:translateY(-1.5px) scale(1.06)}
+.nav-btn.on::before{box-shadow:0 0 12px var(--glow-calm);opacity:.85}
+/* Soft active chip & tab pill glow */
 .chip.on{
-  animation:none;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
-  border-color:rgba(var(--accent-rgb),.45);
+  border-color:rgba(203,210,223,.45);
+  box-shadow:0 0 18px -6px var(--glow-calm),inset 0 1px 0 rgba(255,255,255,.12);
 }
 .turn-pill{
-  background:var(--surface-2);
-  border:1px solid var(--hairline-strong);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 12px -6px rgba(0,0,0,.8);
+  background:linear-gradient(155deg,rgba(203,210,223,.18),rgba(203,210,223,.07));
+  border:1px solid rgba(203,210,223,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 18px -8px var(--glow-calm);
 }
-/* Softer, legible input focus ring */
+/* Comfortable focus glow */
 .input:focus,.search:focus-within{
-  border-color:rgba(var(--accent-rgb),.48);
-  box-shadow:0 0 0 3px rgba(var(--accent-rgb),.1);
+  border-color:rgba(203,210,223,.5);
+  box-shadow:0 0 0 3px rgba(203,210,223,.1),0 0 20px -8px var(--glow-calm);
 }
-/* Calm toast */
+/* Soft toast glow */
 .toast{
-  background:rgba(20,23,30,.96);
+  background:rgba(18,22,31,.94);
   border:1px solid var(--hairline-strong);
-  box-shadow:0 16px 38px -14px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.06);
+  box-shadow:0 16px 38px -14px rgba(0,0,0,.9),0 0 24px -8px var(--glow-calm);
 }
-/* Subtle top-rank border without loud shadow */
-.mcard.podium-1{border-color:rgba(229,190,112,.42);box-shadow:inset 0 1px 0 rgba(255,232,179,.12),0 10px 26px -22px rgba(0,0,0,.9)}
-.mcard.podium-2{border-color:rgba(209,216,227,.36);box-shadow:inset 0 1px 0 rgba(241,244,249,.1),0 10px 26px -22px rgba(0,0,0,.9)}
-.mcard.podium-3{border-color:rgba(197,138,87,.36);box-shadow:inset 0 1px 0 rgba(197,138,87,.1),0 10px 26px -22px rgba(0,0,0,.9)}
+/* Soft podium borders with gentle glow */
+.mcard.podium-1{border-color:rgba(229,190,112,.45);box-shadow:inset 0 1px 0 rgba(255,232,179,.14),0 10px 26px -18px rgba(229,190,112,.28)}
+.mcard.podium-2{border-color:rgba(209,216,227,.38);box-shadow:inset 0 1px 0 rgba(241,244,249,.12),0 10px 26px -18px rgba(209,216,227,.22)}
+.mcard.podium-3{border-color:rgba(197,138,87,.38);box-shadow:inset 0 1px 0 rgba(197,138,87,.12),0 10px 26px -18px rgba(197,138,87,.22)}
+@media(prefers-reduced-motion:reduce){
+  .btn-gold::after,.chest-card.tier-rare::after,.gacha-ok .gacha-bar i::after,.hof-rank.hof-1::after{animation:none!important}
+}
 
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
