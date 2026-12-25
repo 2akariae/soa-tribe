@@ -663,20 +663,38 @@ function useClickFeedback() {
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const feedback = e => {
-      const button = e.target.closest?.("button:enabled, [role='button']:not([aria-disabled='true'])");
+      const button = e.target.closest?.("button:enabled, [role='button']:not([aria-disabled='true']), .mcard, .chest-card, .menu-item");
       if (!button || reduced.matches || !button.animate) return;
       const rect = button.getBoundingClientRect();
       const x = e.detail ? e.clientX : rect.left + rect.width / 2;
       const y = e.detail ? e.clientY : rect.top + rect.height / 2;
       const spot = document.createElement("i");
-      spot.className = "tap-light";
+      spot.className = "tap-light soul-ripple";
       spot.setAttribute("aria-hidden", "true");
       spot.style.left = x + "px";
       spot.style.top = y + "px";
       document.body.appendChild(spot);
-      const wave = spot.animate([{ opacity:.88, transform:"scale(.15)" }, { opacity:0, transform:"scale(1)" }],
-        { duration:340, easing:"ease-out" });
+      const wave = spot.animate([
+        { opacity: 0.92, transform: "scale(.18)" },
+        { opacity: 0.45, transform: "scale(1.05)", offset: 0.45 },
+        { opacity: 0, transform: "scale(1.65)" }
+      ], { duration: 480, easing: "cubic-bezier(.16,.84,.44,1)" });
       wave.onfinish = wave.oncancel = () => spot.remove();
+      for (let i = 0; i < 4; i++) {
+        const wisp = document.createElement("i");
+        wisp.className = "soul-wisp";
+        wisp.setAttribute("aria-hidden", "true");
+        wisp.style.left = x + "px";
+        wisp.style.top = y + "px";
+        const a = Math.random() * Math.PI * 2;
+        const d = 18 + Math.random() * 26;
+        document.body.appendChild(wisp);
+        const wa = wisp.animate([
+          { opacity: 0.85, transform: "translate(-50%,-50%) scale(.9)" },
+          { opacity: 0, transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d - 12}px)) scale(.2)` }
+        ], { duration: 420 + Math.random() * 180, easing: "cubic-bezier(.22,1,.36,1)" });
+        wa.onfinish = wa.oncancel = () => wisp.remove();
+      }
     };
     document.addEventListener("click", feedback, true);
     return () => document.removeEventListener("click", feedback, true);
@@ -2395,11 +2413,13 @@ function Centered({ children }) {
   return /* @__PURE__ */ React.createElement("div", { style: { minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center", color: "var(--muted)" } }, children);
 }
 function SkeletonScreen() {
-  return h("div", { className: "skel-screen gutter col", role: "status", "aria-label": "جارٍ التحميل" },
-    h("div", { className: "skel-head" }, h("i", { className: "skel skel-circle" }), h("div", { className: "skel-stack" }, h("i", { className: "skel skel-lg" }), h("i", { className: "skel skel-sm" }))),
-    h("div", { className: "skel-hero skel" }),
-    h("div", { className: "skel-chips" }, h("i", { className: "skel" }), h("i", { className: "skel" }), h("i", { className: "skel" })),
-    [0, 1, 2, 3].map((k) => h("div", { key: k, className: "skel-card skel" })));
+  return h("div", { className: "reaper-load", role: "status", "aria-label": "جارٍ التحميل" },
+    h("div", { className: "reaper-sigil", "aria-hidden": true },
+      h("span", { className: "reaper-ring r1" }),
+      h("span", { className: "reaper-ring r2" }),
+      h("span", { className: "reaper-core" }, h(Icon, { n: "Skull", size: 32 }))),
+    h("div", { className: "reaper-mark", dir: "ltr" }, "SOA"),
+    h("div", { className: "reaper-sub" }, "جارٍ استدعاء البيانات…"));
 }
 function App() {
   const FB = window.FB;

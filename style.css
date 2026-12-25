@@ -1417,6 +1417,76 @@ button:focus-visible,select:focus-visible{outline:2px solid rgba(212,219,230,.75
 .chip.on{border-color:rgba(212,219,230,.42)!important;background:rgba(212,219,230,.14)!important;color:#f2f5fa!important;box-shadow:none!important;animation:none!important}
 .toast{background:rgba(19,23,31,.96)!important;border:1px solid rgba(212,219,230,.22)!important;box-shadow:0 16px 38px -14px rgba(0,0,0,.92)!important}
 
+/* =====================================================================
+   Reaper of Souls: spectral silver-ice loader, click wisps & ambient glow
+   ===================================================================== */
+:root{
+  --soul:#cfe2ff;
+  --soul-dim:rgba(148,184,240,.34);
+  --soul-glow:rgba(142,182,250,.28);
+  --soul-mist:rgba(116,154,224,.13);
+}
+body{
+  background-color:#06080d;
+  background-image:
+    radial-gradient(62% 42% at 50% -10%,rgba(130,170,240,.14),transparent 72%),
+    radial-gradient(45% 36% at 100% 38%,rgba(104,142,216,.085),transparent 72%),
+    radial-gradient(42% 32% at 0% 88%,rgba(128,162,232,.075),transparent 72%);
+}
+/* Spectral click ripple & drifting soul wisps (site-wide) */
+.tap-light.soul-ripple{
+  width:62px;height:62px;margin:-31px;border-radius:50%;
+  border:1px solid rgba(207,226,255,.72)!important;
+  background:radial-gradient(circle,rgba(207,226,255,.32),rgba(130,170,240,.12) 48%,transparent 74%)!important;
+  box-shadow:0 0 18px rgba(142,182,250,.48),inset 0 0 10px rgba(207,226,255,.35);
+}
+.soul-wisp{
+  position:fixed;pointer-events:none;z-index:1201;width:5px;height:5px;border-radius:50%;
+  background:#dceaff;box-shadow:0 0 8px 1px rgba(154,194,255,.85);
+}
+/* Reaper of Souls loading sigil */
+.reaper-load{
+  min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  background:radial-gradient(ellipse 360px 320px at 50% 44%,rgba(116,158,236,.16),transparent 72%),#06080d;
+  color:var(--soul);text-align:center;padding:24px;overflow:hidden;
+}
+.reaper-sigil{position:relative;width:128px;height:128px;display:grid;place-items:center}
+.reaper-ring{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.reaper-ring.r1{
+  border:1.5px solid transparent;border-top-color:#e4f0ff;border-bottom-color:rgba(130,170,240,.55);
+  box-shadow:0 0 22px -2px rgba(142,182,250,.45),inset 0 0 18px -4px rgba(142,182,250,.3);
+  animation:reaper-spin 2.2s linear infinite;
+}
+.reaper-ring.r2{
+  inset:14px;border:1px dashed rgba(207,226,255,.42);
+  border-inline-start-color:#cfe2ff;
+  animation:reaper-spin 4.4s linear infinite reverse;
+}
+.reaper-core{
+  width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 35%,rgba(44,62,98,.85),rgba(11,15,24,.95));
+  border:1px solid rgba(207,226,255,.42);color:#e6f0ff;
+  box-shadow:0 0 32px rgba(130,170,240,.4),inset 0 0 18px rgba(180,210,255,.22);
+  animation:reaper-breathe 2.4s ease-in-out infinite;
+}
+.reaper-mark{font:600 18px/1 Georgia,serif;letter-spacing:.42em;text-indent:.42em;color:#e6f0ff;text-shadow:0 0 18px rgba(142,182,250,.55)}
+.reaper-sub{font-size:13px;color:#9eb2d4;letter-spacing:.02em;animation:reaper-fade 2.2s ease-in-out infinite}
+@keyframes reaper-spin{to{transform:rotate(360deg)}}
+@keyframes reaper-breathe{0%,100%{transform:scale(.96);box-shadow:0 0 24px rgba(130,170,240,.32),inset 0 0 14px rgba(180,210,255,.16)}50%{transform:scale(1.04);box-shadow:0 0 42px rgba(154,194,255,.58),inset 0 0 22px rgba(215,232,255,.32)}}
+@keyframes reaper-fade{0%,100%{opacity:.55}50%{opacity:1}}
+/* Subtle spectral glow across interactive elements */
+.btn-gold{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 22px -6px rgba(142,182,250,.35)!important}
+.btn-gold:hover:not(:disabled){box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 28px -4px rgba(164,200,255,.52)!important}
+.mcard:hover,.card:hover{border-color:rgba(195,216,250,.28)!important;box-shadow:inset 0 1px 0 rgba(220,235,255,.08),0 14px 32px -20px rgba(0,0,0,.92),0 0 24px -10px var(--soul-glow)!important}
+.nav-btn.on{color:#edf4ff!important;text-shadow:0 0 14px rgba(164,200,255,.55)!important}
+.nav-btn.on svg{filter:drop-shadow(0 0 8px rgba(154,194,255,.6))!important}
+.turn-pill{box-shadow:inset 0 1px 0 rgba(220,235,255,.16),0 0 18px -6px var(--soul-glow)!important}
+.chip.on{border-color:rgba(195,216,250,.48)!important;box-shadow:0 0 16px -6px var(--soul-glow)!important}
+.input:focus,.search:focus-within{border-color:rgba(186,214,255,.58)!important;box-shadow:0 0 0 3px rgba(142,182,250,.14),0 0 20px -6px var(--soul-glow)!important}
+@media(prefers-reduced-motion:reduce){
+  .reaper-ring,.reaper-core,.reaper-sub{animation:none!important}
+}
+
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
