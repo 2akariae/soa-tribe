@@ -1172,6 +1172,12 @@ function Home({ openMember, go, view }) {
     db.demo ? h("div", { className: "note gold" }, h(Icon, { n: "Info", size: 20 }), h("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? h("div", { style: { marginTop: 8 } }, askClear ? h("div", { className: "row" }, h(Btn, { kind: "danger", className: "btn-sm", icon: "Trash2", onClick: clearDemo }, "تأكيد المسح"), h(Btn, { className: "btn-sm", onClick: () => setAskClear(false) }, "إلغاء")) : h(Btn, { className: "btn-sm", icon: "Trash2", onClick: () => setAskClear(true) }, "مسح البيانات التجريبية")) : null)) : null, counts.fake ? h("div", { className: "note warn" }, h(Icon, { n: "UserX", size: 20 }), h("div", { style: { flex: 1 } }, counts.fake, " حساب وهمي معلّم في قائمة الأعضاء. يظهر هذا التنبيه لجميع المشرفين."), h(Btn, { className: "btn-sm", icon: "Search", onClick: () => setF("fake") }, "عرض الحسابات")) : null,
     recorded.length ? h("div", { className: "sub avg-line" }, "متوسط النشاط هذا الأسبوع ", h("b", { className: "mono t-gold" }, nf(avg)),
       avgDelta !== null && avgDelta !== 0 ? h("span", { className: "delta " + (avgDelta > 0 ? "up" : "down") }, avgDelta > 0 ? `↑ +${nf(avgDelta)}` : `↓ ${nf(avgDelta)}`, " عن الأسبوع الماضي") : null) : null,
+    rows.length ? (() => {
+      const pct = Math.round((recorded.length / rows.length) * 100);
+      return h("div", { className: "week-progress", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": "نسبة تسجيل نشاط الأسبوع" },
+        h("div", { className: "wp-meta" }, h("span", null, "تسجيل نشاط الأسبوع"), h("b", { className: "mono" }, `${pct}% · ${recorded.length}/${rows.length}`)),
+        h("div", { className: "wp-track" }, h("i", { style: { width: pct + "%" } })));
+    })() : null,
     h("div", { className: "sticky-bar" },
       h("div", { className: "directory-actions" },
         h(SearchBox, { id: "member-search", value: q, onChange: setQ }),
@@ -2401,6 +2407,19 @@ function App() {
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
   }, []);
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const p = Math.min(1, Math.max(0, window.scrollY / max));
+      document.documentElement.style.setProperty("--scroll-p", p.toFixed(4));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    update();
+    return () => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [tab, sub]);
   const [, setTick] = useState(0);
   useEffect(() => { const id = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(id); }, []);
   useEffect(() => {

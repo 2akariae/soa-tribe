@@ -1231,6 +1231,28 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .hof-2{background:linear-gradient(145deg,#434a57,#21252d);color:#f1f4f9;border:1px solid rgba(209,216,227,.5)}
 .hof-3{background:linear-gradient(145deg,#4f3320,#261910);color:#f2c9a6;border:1px solid rgba(197,138,87,.5)}
 
+/* Scroll progress hairline, weekly completion bar, HOF sheen, and tactile polish */
+.header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi),var(--gold));transform-origin:right center;transform:scaleX(var(--scroll-p,0));opacity:.75;transition:opacity .2s}
+.week-progress{display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-radius:16px;background:rgba(var(--accent-rgb),.04);border:1px solid rgba(var(--accent-rgb),.1)}
+.wp-meta{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.wp-meta b{color:var(--gold-hi);font-weight:600}
+.wp-track{height:5px;border-radius:99px;background:rgba(var(--accent-rgb),.12);overflow:hidden}
+.wp-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gold-lo),var(--gold-hi));transition:width .55s cubic-bezier(.22,1,.36,1)}
+.countdown.urgent::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--danger);box-shadow:0 0 8px var(--danger);animation:soft-pulse 1.5s ease-in-out infinite}
+.hof-rank.hof-1{position:relative;overflow:hidden}
+.hof-rank.hof-1::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 25%,rgba(255,244,210,.55) 50%,transparent 75%);transform:translateX(-120%);animation:btn-shine 4.4s ease-in-out infinite}
+.hof-sec .list-row{animation:row-in .35s var(--ease) backwards}
+.hof-sec .list-row:nth-child(2){animation-delay:45ms}.hof-sec .list-row:nth-child(3){animation-delay:90ms}.hof-sec .list-row:nth-child(4){animation-delay:135ms}.hof-sec .list-row:nth-child(5){animation-delay:180ms}
+.chip.on{animation:pop-in .26s cubic-bezier(.22,1.2,.36,1) both;box-shadow:0 0 18px -6px var(--glow)}
+.alert-row svg:last-child{transition:translate .2s var(--ease)}
+@media(hover:hover) and (pointer:fine){
+  .alert-row:not(:disabled):hover svg:last-child{translate:-3px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  .header::after,.wp-track i,.alert-row svg:last-child{transition:none!important}
+  .countdown.urgent::before,.hof-rank.hof-1::after,.hof-sec .list-row,.chip.on{animation:none!important}
+}
+
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
