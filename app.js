@@ -153,6 +153,18 @@ const currentWeekKey = (ts = Date.now()) => {
   const d = new Date(base - back * 864e5);
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 };
+const weekCountdown = (ts = Date.now()) => {
+  const p = moroccoParts(ts);
+  const nowUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+  let daysLeft = (6 - dow + 7) % 7;
+  if (daysLeft === 0 && p.hour >= 21) daysLeft = 7;
+  const endUtc = Date.UTC(p.year, p.month - 1, p.day + daysLeft, 21, 0);
+  const diffMin = Math.max(0, Math.round((endUtc - nowUtc) / 60000));
+  const d = Math.floor(diffMin / 1440), hr = Math.floor((diffMin % 1440) / 60), m = diffMin % 60;
+  const label = d > 0 ? `باقي ${d}ي ${hr}س` : hr > 0 ? `باقي ${hr}س ${m}د` : `باقي ${m}د`;
+  return { label, urgent: diffMin <= 360 };
+};
 // السرقات: كل أسبوع تحت المفتاح "w:YYYY-MM-DD". المفاتيح القديمة (تاريخ يوم) تبقى وتُحسب في المجموع الكلي.
 const STEAL_W = "w:";
 const sumObj = (o) => Object.values(o || {}).reduce((a, v) => a + (parseInt(v, 10) || 0), 0);
@@ -1019,8 +1031,9 @@ function MemberSheet({ id, onClose }) {
           h(Badge, { tone: "gold" }, m.rank),
           acct && !isL && h(Badge, { tone: "mute", icon: "Shield" }, R(acct.role).label),
           m.fake && h(Badge, { tone: "fake", icon: "UserX" }, "حساب وهمي"),
-          low && h(Badge, { tone: "danger" }, "تحذير"),
-          pts !== undefined && !low && !m.fake && h(Badge, { tone: "ok" }, "نشط"))),
+          m.excused && h(Badge, { tone: "mute", icon: "Clock" }, "إجازة"),
+          low && !m.excused && h(Badge, { tone: "danger" }, "تحذير"),
+          pts !== undefined && !low && !m.fake && !m.excused && h(Badge, { tone: "ok" }, "نشط"))),
       validId(m.weid) ? h("button", { type: "button", className: "copy-id", "aria-label": "نسخ المعرّف " + m.weid,
         onClick: () => copyText(m.weid, notify) }, h(Icon, { n: "Copy", size: 16 }), h(IdText, { id: m.weid })) : h(IdText, { id: m.weid })),
     (m.fake || linked.length > 0) && h("div", { className:"card owner-info" },
@@ -1048,6 +1061,7 @@ function MemberSheet({ id, onClose }) {
       canEdit && h(Btn, { icon: "Pencil", onClick: startEdit }, "تعديل البيانات"),
       canAdmin && h(Btn, { icon: "ShieldCheck", onClick: openRank }, "الرتبة والصلاحية"),
       !isL && h(Btn, { icon: "ShieldAlert", onClick: () => setMode("warn") }, "إصدار إنذار"),
+      canEdit && !isL && h(Btn, { icon: "Clock", onClick: () => mutate((n) => { const x = n.members.find((y) => y.id === m.id); if (x) x.excused = !x.excused; }, m.excused ? `إلغاء إجازة ${m.name}` : `تفعيل إجازة ${m.name}`) }, m.excused ? "إلغاء الإجازة" : "إجازة / غياب بعذر"),
       canEdit && !isL && !linked.length && h(Btn, { icon: "UserX", onClick: () => m.fake ? setFake(false) : setMode("owner") }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي")),
     (canReset || (canEdit && !isL)) && h("details", { className: "reset-tools profile-reset" },
       h("summary", null, h(Icon, { n: "AlertTriangle", size: 17 }), "التصفير والحذف", h(Icon, { n: "ChevronDown", size: 17 })),
@@ -1059,8 +1073,8 @@ function MemberSheet({ id, onClose }) {
 function MemberCard({ row, low, onOpen, podium }) {
   const { m, pts, steal, warns } = row;
   const mark = m.leader ? "Crown" : m.rank === "عضو" ? null : "Shield";
-  const label = m.fake ? "وهمي" : pts === null ? "غير مسجّل" : low ? "تحذير" : "نشط";
-  const tone = m.fake ? "fake" : pts === null ? "mute" : low ? "danger" : "ok";
+  const label = m.fake ? "وهمي" : m.excused ? "إجازة" : pts === null ? "غير مسجّل" : low ? "تحذير" : "نشط";
+  const tone = m.fake || m.excused ? "fake" : pts === null ? "mute" : low ? "danger" : "ok";
   const stat = (n, title, value, color = "") => h("span", { className: "member-value " + color },
     h(Icon, { n, size: 15 }), h("span", null, title), h("b", null, value));
   return h("button", { type: "button", className: "mcard" + (low ? " low" : "") + (m.leader ? " chief" : "") + (podium ? " podium podium-" + podium : ""),
@@ -1146,7 +1160,8 @@ function Home({ openMember, go, view }) {
     h("section", { className: "overview", "aria-label": "ملخص القبيلة" },
       h("div", { className: "overview-head" },
         h("div", null, h("h2", null, "ملخص الأسبوع"),
-          h("div", { className: "period" }, h(Icon, { n: "CalendarDays", size: 14 }), fmtShort(wk), " – ", fmtShort(addDays(wk,7)))),
+          h("div", { className: "period" }, h(Icon, { n: "CalendarDays", size: 14 }), fmtShort(wk), " – ", fmtShort(addDays(wk,7)),
+            (() => { const cd = weekCountdown(); return h("span", { className: "countdown" + (cd.urgent ? " urgent" : "") }, h(Icon, { n: "Clock", size: 12 }), cd.label); })())),
         h("div", { className: "crest", "aria-hidden": true }, h("span", { dir:"ltr" }, "SOA"))),
       h("div", { className: "metrics" },
         metric("Users", "الأعضاء", counts.all, () => filter("all")),
@@ -1719,6 +1734,7 @@ function GachaPanel() {
         h("div", null, h("small", null, "قيد التقدم"), h("strong", null, h(AnimatedNum, { value: inProgress.length })))),
       h("div", { className: "hero-actions" },
         h(Btn, { className: "btn-sm", icon: "Copy", onClick: copySummary }, "نسخ الملخص"),
+        inProgress.length ? h(Btn, { className: "btn-sm", icon: "AlertTriangle", onClick: () => copyText(`💎 تذكير غاتشا (الشرط ${GACHA_TARGET} كارت للصندوق النادر):\n` + inProgress.map((m) => `• ${m.name} (${cnt(m.id)}/${GACHA_TARGET} · باقي ${GACHA_TARGET - cnt(m.id)})`).join("\n"), notify) }, "تذكير المتأخرين") : null,
         h(Btn, { className: "btn-sm", icon: "Share2", onClick: () => window.open("https://wa.me/?text=" + encodeURIComponent(gachaSummaryText()), "_blank", "noopener") }, "واتساب"))),
     !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن الصناديق لتعديل بطاقات الغاتشا.") : null,
     edit ? h("details", { className: "reset-tools" },
@@ -1850,7 +1866,7 @@ function ActivityPage() {
   const setWk = (k) => setWkSel(k >= currentWeekKey() ? null : k);
   const cw = currentWeekKey();
   const [q, setQ] = useState("");
-  const [onlyLow, setOnlyLow] = useState(false);
+  const [actFlt, setActFlt] = useState("all");
   const [warnAll, setWarnAll] = useState(false);
   const [warnFor, setWarnFor] = useState(null);
   const dr = useDraft(db.activity[wk] || {}, wk, "activity");
@@ -1861,9 +1877,18 @@ function ActivityPage() {
     return v === "" ? null : parseInt(v, 10);
   };
   const recorded = members.filter((m) => pts(m.id) !== null);
-  const lowN = recorded.filter((m) => pts(m.id) < THRESHOLD).length;
+  const missingN = members.length - recorded.length;
+  const lowMembers = recorded.filter((m) => pts(m.id) < THRESHOLD && !m.excused);
+  const lowN = lowMembers.length;
   const avg = recorded.length ? Math.round(recorded.reduce((s, m) => s + pts(m.id), 0) / recorded.length) : 0;
-  const shown = members.filter((m) => matchQ(m, q) && (!onlyLow || pts(m.id) !== null && pts(m.id) < THRESHOLD));
+  const shown = members.filter((m) => {
+    if (!matchQ(m, q)) return false;
+    const p = pts(m.id);
+    if (actFlt === "low") return p !== null && p < THRESHOLD && !m.excused;
+    if (actFlt === "missing") return p === null;
+    return true;
+  });
+  const copyLate = () => copyText(`⚠️ تذكير النشاط الأسبوعي (تحت ${THRESHOLD}):\n` + lowMembers.map((m) => `• ${m.name} (${nf(pts(m.id))})`).join("\n"), notify);
   const save = () => {
     mutate((n) => {
       n.activity[wk] = n.activity[wk] || {};
@@ -1901,7 +1926,10 @@ function ActivityPage() {
   };
   const weeks = Object.keys(db.activity).filter((k) => Object.keys(db.activity[k]).length).sort().reverse();
   const warnsSorted = [...db.warnings].filter((w) => warnAll || warnWeek(w) === wk).sort((a, b) => b.date.localeCompare(a.date));
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "seg", role: "tablist", "aria-label": "أقسام النشاط" }, [["points", "النقاط"], ["donations", "تبرعات"], ["warns", "الإنذارات"], ["hist", "سجل الأسابيع"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", role: "tab", "aria-selected": seg === k, key: k, className: seg === k ? "on" : "", onClick: () => setSeg(k) }, l))), seg !== "hist" ? /* @__PURE__ */ React.createElement(WeekNav, { wk, setWk }) : null, seg === "points" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "strip", style: { gridTemplateColumns: "repeat(3,1fr)" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, recorded.length, /* @__PURE__ */ React.createElement("span", { className: "t-mute", style: { fontSize: 13 } }, "/", members.length)), /* @__PURE__ */ React.createElement("small", null, "سُجّل نشاطهم")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: lowN ? "t-danger" : "" }, lowN), /* @__PURE__ */ React.createElement("small", null, "تحت ", THRESHOLD)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(avg)), /* @__PURE__ */ React.createElement("small", null, "المتوسط"))), !edit ? /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Lock", size: 18 }), "العرض فقط. يسجّل نائب النشاط والرئيس النقاط.") : null, edit && Object.keys(db.activity[wk] || {}).length ? /* @__PURE__ */ React.createElement("div", { className: "row", style: { gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCcw", label: "نقل نقاط هذا الأسبوع إلى الأسبوع السابق", onConfirm: () => moveAct(-1) }), addDays(wk, 7) <= cw ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCw", label: "نقل إلى الأسبوع التالي", onConfirm: () => moveAct(1) }) : null) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "act-search", value: q, onChange: setQ }), /* @__PURE__ */ React.createElement("div", { className: "chips" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: `chip ${onlyLow ? "on" : ""}`, onClick: () => setOnlyLow((v) => !v) }, /* @__PURE__ */ React.createElement(Icon, { n: "AlertTriangle", size: 14 }), "تحت ", THRESHOLD, " فقط")), members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Activity", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : shown.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, shown.map((m) => {
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "seg", role: "tablist", "aria-label": "أقسام النشاط" }, [["points", "النقاط"], ["donations", "تبرعات"], ["warns", "الإنذارات"], ["hist", "سجل الأسابيع"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", role: "tab", "aria-selected": seg === k, key: k, className: seg === k ? "on" : "", onClick: () => setSeg(k) }, l))), seg !== "hist" ? /* @__PURE__ */ React.createElement(WeekNav, { wk, setWk }) : null, seg === "points" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "strip", style: { gridTemplateColumns: "repeat(3,1fr)" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, recorded.length, /* @__PURE__ */ React.createElement("span", { className: "t-mute", style: { fontSize: 13 } }, "/", members.length)), /* @__PURE__ */ React.createElement("small", null, "سُجّل نشاطهم")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: lowN ? "t-danger" : "" }, lowN), /* @__PURE__ */ React.createElement("small", null, "تحت ", THRESHOLD)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(avg)), /* @__PURE__ */ React.createElement("small", null, "المتوسط"))), !edit ? /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Lock", size: 18 }), "العرض فقط. يسجّل نائب النشاط والرئيس النقاط.") : null, edit && Object.keys(db.activity[wk] || {}).length ? /* @__PURE__ */ React.createElement("div", { className: "row", style: { gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCcw", label: "نقل نقاط هذا الأسبوع إلى الأسبوع السابق", onConfirm: () => moveAct(-1) }), addDays(wk, 7) <= cw ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCw", label: "نقل إلى الأسبوع التالي", onConfirm: () => moveAct(1) }) : null) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "act-search", value: q, onChange: setQ }), /* @__PURE__ */ React.createElement("div", { className: "chips" },
+    [["all", "الكل", members.length], ["low", `تحت ${THRESHOLD}`, lowN], ["missing", "غير مسجّل", missingN]].map(([k, l, n]) =>
+      h("button", { type: "button", key: k, className: `chip ${actFlt === k ? "on" : ""}`, onClick: () => setActFlt(k) }, l, h("b", null, n))),
+    lowN ? h("button", { type: "button", className: "chip", onClick: copyLate }, h(Icon, { n: "Copy", size: 14 }), "نسخ المتأخرين") : null), members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Activity", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : shown.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, shown.map((m) => {
     const p = pts(m.id);
     const isLow = p !== null && p < THRESHOLD;
     return /* @__PURE__ */ React.createElement("div", { key: m.id, className: `list-row ${isLow ? "low" : ""}` }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, m.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, isLow ? /* @__PURE__ */ React.createElement("span", { className: "t-danger" }, "ناقص ", nf(THRESHOLD - p), " عن الحد") : p === null ? "لم يُسجَّل" : /* @__PURE__ */ React.createElement("span", { className: "t-ok" }, "ضمن الحد"))), isLow ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : null, edit ? /* @__PURE__ */ React.createElement("input", { id: `ap-${m.id}`, className: "input num-input", inputMode: "numeric", "aria-label": `نقاط ${m.name}`, placeholder: "0", value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 5)) }) : /* @__PURE__ */ React.createElement("strong", { className: "mono", style: { fontSize: 17 } }, p === null ? "—" : nf(p)), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn bordered", "aria-label": `إنذار ${m.name}`, onClick: () => setWarnFor(m) }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldAlert", size: 18, className: isLow ? "t-danger" : "t-mute" })));
@@ -2237,8 +2265,8 @@ function Alerts({ go }) {
   const wk = currentWeekKey();
   const act = db.activity[wk] || {};
   const rec = db.members.filter((m) => act[m.id] !== void 0);
-  const low = rec.filter((m) => act[m.id] < THRESHOLD).length;
-  const missing = rec.length ? db.members.length - rec.length : 0;
+  const low = rec.filter((m) => act[m.id] < THRESHOLD && !m.excused).length;
+  const missing = rec.length ? db.members.filter((m) => act[m.id] === void 0 && !m.excused).length : 0;
   const bad = db.members.filter((m) => !validId(m.weid)).length;
   const gachaReady = db.members.filter((m) => gachaCount(db, wk, m.id) >= GACHA_TARGET).length;
   const soon = db.events.filter((e) => e.date === todayKey() || e.date === addDays(todayKey(), 1));
@@ -2251,9 +2279,33 @@ function Alerts({ go }) {
   if (!items.length) return null;
   return /* @__PURE__ */ React.createElement("div", { className: "card alerts", style: { paddingBlock: 6 } }, items.map((a, i) => /* @__PURE__ */ React.createElement("button", { type: "button", key: i, className: "alert-row", disabled: !a.to, onClick: () => a.to && go(a.to) }, /* @__PURE__ */ React.createElement(Icon, { n: a.icon, size: 18, className: a.tone === "bad" ? "t-bad" : "t-gold" }), /* @__PURE__ */ React.createElement("span", null, a.text), a.to ? /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft", size: 16, className: "t-mute" }) : null)));
 }
+function HallOfFame() {
+  const { db } = useApp();
+  const wk = currentWeekKey();
+  const topAct = db.members.map((m) => ({ m, v: (db.activity[wk] || {})[m.id] })).filter((x) => x.v !== void 0).sort((a, b) => b.v - a.v).slice(0, 5);
+  const topSteal = db.members.map((m) => ({ m, v: stealLife(db, m.id) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 5);
+  const rareCounts = {};
+  db.chests.filter((c) => c.type === "rare").forEach((c) => {
+    const ids = c.memberIds && c.memberIds.length ? c.memberIds : [c.memberId];
+    ids.forEach((id) => { rareCounts[id] = (rareCounts[id] || 0) + 1; });
+  });
+  const topRare = db.members.map((m) => ({ m, v: rareCounts[m.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 5);
+  const board = (title, icon, list, unit) => h("section", { className: "card hof-sec" },
+    h("div", { className: "row", style: { gap: 8, marginBottom: 8 } }, h(Icon, { n: icon, size: 19, className: "t-gold" }), h("h2", { className: "h-sec", style: { margin: 0 } }, title)),
+    list.length === 0 ? h("div", { className: "sub" }, "لا توجد بيانات بعد.") :
+    h("div", { className: "divide" }, list.map((x, i) => h("div", { key: x.m.id, className: "list-row" },
+      h("span", { className: "hof-rank hof-" + (i + 1) }, i + 1),
+      h("div", { className: "lr-main" }, h("bdi", { className: "lr-name" }, x.m.name), h("div", { className: "lr-sub" }, x.m.rank)),
+      h("strong", { className: "mono t-gold" }, nf(x.v), unit ? " " + unit : "")))));
+  return h(React.Fragment, null,
+    board("أبطال النشاط (هذا الأسبوع)", "Activity", topAct, "نقطة"),
+    board("أبطال السرقات (كل الأوقات)", "Swords", topSteal, ""),
+    board("ملوك الصناديق النادرة", "Gem", topRare, "صندوق"));
+}
 function More({ onSub, onLogout }) {
   const { db, me } = useApp();
   const items = [
+    { k: "hof", icon: "Trophy", title: "لوحة الأبطال", desc: "أعلى 5 في النشاط والسرقات والصناديق النادرة", show: true },
     { k: "attend", icon: "CheckCircle2", title: "الحضور", desc: "تسجيل حضور الأعضاء اليومي", show: true },
     { k: "events", icon: "CalendarDays", title: "الأنشطة والفعاليات", desc: "جدول الفعاليات وتواريخها", show: true, n: db.events.filter((e) => e.date >= todayKey()).length },
     { k: "recruit", icon: "UserPlus", title: "تسجيل عضو جديد", desc: "مع فحص التكرار والحظر", show: can.members(me) },
@@ -2285,7 +2337,8 @@ const TITLES = {
   accounts: "إدارة الحسابات",
   audit: "سجل العمليات",
   report: "تقرير الأسبوع",
-  backup: "نسخة احتياطية"
+  backup: "نسخة احتياطية",
+  hof: "لوحة الأبطال"
 };
 const DATA_KEYS = ["demo", "members", "activity", "donations", "stealing", "gacha", "chests", "rotation", "warnings", "events", "attendance", "kicks", "audit"];
 function Centered({ children }) {
@@ -2563,6 +2616,7 @@ function App() {
   else if (page === "recruit") body = can.members(me) ? /* @__PURE__ */ React.createElement(Recruit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "accounts") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Accounts, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "report") body = /* @__PURE__ */ React.createElement(Report, null);
+  else if (page === "hof") body = h(HallOfFame, null);
   else if (page === "backup") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Backup, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "audit") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Audit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   const atRoot = page === "home" && !navHistory.current.length;

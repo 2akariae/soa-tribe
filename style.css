@@ -1223,6 +1223,14 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .delta.up{color:var(--ok);background:var(--ok-bg)}
 .delta.down{color:var(--danger);background:var(--danger-bg)}
 
+/* Week reset countdown & Hall of Fame */
+.countdown{display:inline-flex;align-items:center;gap:4px;margin-inline-start:6px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;color:var(--gold-hi);background:rgba(var(--accent-rgb),.1);border:1px solid rgba(var(--accent-rgb),.22);font-variant-numeric:tabular-nums;white-space:nowrap}
+.countdown.urgent{color:#ffd2b8;background:rgba(239,106,91,.18);border-color:rgba(239,106,91,.45)}
+.hof-rank{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:10px;font:700 13px/1 var(--font-body);background:rgba(var(--accent-rgb),.1);color:var(--muted)}
+.hof-1{background:linear-gradient(145deg,#5a4319,#2c2210);color:#ffe4a8;border:1px solid rgba(240,196,105,.55)}
+.hof-2{background:linear-gradient(145deg,#434a57,#21252d);color:#f1f4f9;border:1px solid rgba(209,216,227,.5)}
+.hof-3{background:linear-gradient(145deg,#4f3320,#261910);color:#f2c9a6;border:1px solid rgba(197,138,87,.5)}
+
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
