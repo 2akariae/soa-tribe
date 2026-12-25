@@ -1500,9 +1500,9 @@ body{
   background:radial-gradient(ellipse 320px 300px at 50% 48%,rgba(120,160,235,.12),rgba(6,8,13,.22) 55%,transparent 78%);
   will-change:transform,opacity;
 }
-.reaper-flash svg{
-  width:min(68vw,250px);height:auto;
-  filter:drop-shadow(0 0 18px rgba(154,194,255,.55));
+.reaper-flash img{
+  width:min(66vw,260px);height:auto;object-fit:contain;
+  filter:saturate(.35) brightness(1.35) contrast(1.1) drop-shadow(0 0 22px rgba(154,194,255,.55)) drop-shadow(0 0 50px rgba(110,152,230,.32));
 }
 
 @media(prefers-reduced-motion:reduce){
