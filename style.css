@@ -1254,6 +1254,32 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
   .countdown.urgent::before,.hof-rank.hof-1::after,.hof-sec .list-row,.chip.on{animation:none!important}
 }
 
+/* Eye-comfortable premium interface refinements */
+.main{gap:16px;padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 36px)}
+.h-sec{letter-spacing:-.01em;color:var(--gold-hi)}
+.card,.mcard{background:linear-gradient(165deg,rgba(25,28,35,.92),rgba(17,19,24,.95));border-color:rgba(var(--accent-rgb),.1)}
+.mcard{padding:15px 16px;gap:12px}
+.mcard .member-values{padding-top:11px;border-top:1px solid rgba(var(--accent-rgb),.08);gap:8px}
+.mcard .mc-sub{opacity:.82}
+.mcard .mc-name{font-size:15.5px;letter-spacing:-.01em}
+
+/* Floating glass bottom navigation dock */
+.nav{background:transparent!important;border-top:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:0 max(12px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.nav-in{pointer-events:auto;border-radius:22px;background:rgba(13,15,21,.84);backdrop-filter:blur(22px) saturate(145%);border:1px solid rgba(var(--accent-rgb),.16);box-shadow:0 18px 40px -16px rgba(0,0,0,.92),inset 0 1px rgba(255,255,255,.07);padding-block:4px}
+body::after{background:linear-gradient(180deg,transparent,rgba(6,7,9,.85));height:calc(20px + env(safe-area-inset-bottom,0px))}
+
+/* Wider, calmer desktop / tablet layout */
+@media(min-width:760px){
+  .col{max-width:740px}
+  .roster-grid:not(.compact){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .chest-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .sticky-bar{margin-inline:0;padding-inline:12px;border-radius:16px;border:1px solid rgba(var(--accent-rgb),.1);top:calc(68px + env(safe-area-inset-top,0px))}
+  .nav{padding-bottom:16px}
+}
+@media(min-width:1100px){
+  .col{max-width:860px}
+}
+
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
