@@ -1242,6 +1242,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
 .hof-rank.hof-1{position:relative;overflow:hidden}
 .hof-rank.hof-1::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 25%,rgba(255,244,210,.55) 50%,transparent 75%);transform:translateX(-120%);animation:btn-shine 4.4s ease-in-out infinite}
 .hof-sec .list-row{animation:row-in .35s var(--ease) backwards}
+.chest-picker{display:flex;flex-direction:column;gap:8px}
 .hof-sec .list-row:nth-child(2){animation-delay:45ms}.hof-sec .list-row:nth-child(3){animation-delay:90ms}.hof-sec .list-row:nth-child(4){animation-delay:135ms}.hof-sec .list-row:nth-child(5){animation-delay:180ms}
 .chip.on{animation:pop-in .26s cubic-bezier(.22,1.2,.36,1) both;box-shadow:0 0 18px -6px var(--glow)}
 .alert-row svg:last-child{transition:translate .2s var(--ease)}
