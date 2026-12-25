@@ -206,6 +206,44 @@ const validId = (s) => ID_RE.test(norm(s));
 function haptic(pattern = 12) {
   try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
 }
+function flashReaper() {
+  if (typeof document === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const old = document.querySelector(".reaper-flash");
+  if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "reaper-flash";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = `<svg viewBox="0 0 220 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="rf-mist" cx="50%" cy="46%" r="52%">
+        <stop offset="0%" stop-color="#cfe2ff" stop-opacity=".28"/>
+        <stop offset="55%" stop-color="#3c5680" stop-opacity=".14"/>
+        <stop offset="100%" stop-color="#06080d" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="rf-blade" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f2f7ff"/>
+        <stop offset="60%" stop-color="#9cb6de"/>
+        <stop offset="100%" stop-color="#2c3e5e" stop-opacity=".4"/>
+      </linearGradient>
+    </defs>
+    <circle cx="110" cy="126" r="102" fill="url(#rf-mist)"/>
+    <path d="M52 224 L170 46" stroke="#b9cceb" stroke-width="3.2" stroke-linecap="round" opacity=".78"/>
+    <path d="M168 42 C122 18 68 28 32 62 C72 44 118 42 156 58 Z" fill="url(#rf-blade)" opacity=".88"/>
+    <path d="M110 56 C86 56 72 78 68 108 L46 218 Q110 202 174 218 L152 108 C148 78 134 56 110 56 Z" fill="#090c14" stroke="#9db8e2" stroke-width="1.4" stroke-opacity=".55"/>
+    <path d="M110 68 C94 68 86 84 84 106 C92 118 128 118 136 106 C134 84 126 68 110 68 Z" fill="#04060a"/>
+    <ellipse cx="100" cy="96" rx="4.2" ry="2.2" fill="#e6f1ff" opacity=".95"/>
+    <ellipse cx="120" cy="96" rx="4.2" ry="2.2" fill="#e6f1ff" opacity=".95"/>
+    <path d="M88 136 C96 144 124 144 132 136" stroke="#7c98c4" stroke-width="1" opacity=".4"/>
+  </svg>`;
+  document.body.appendChild(wrap);
+  const anim = wrap.animate([
+    { opacity: 0, transform: "scale(.9) translateY(14px)" },
+    { opacity: 0.46, transform: "scale(1.02) translateY(-4px)", offset: 0.34 },
+    { opacity: 0.28, transform: "scale(1.08) translateY(-10px)", offset: 0.68 },
+    { opacity: 0, transform: "scale(1.14) translateY(-20px)" }
+  ], { duration: 580, easing: "cubic-bezier(.22,1,.36,1)" });
+  anim.onfinish = anim.oncancel = () => wrap.remove();
+}
 function burstParticles(el, tone = "platinum") {
   if (typeof document === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
@@ -1042,7 +1080,7 @@ function MemberSheet({ id, onClose }) {
   const canReset = can.steal(me) && steal > 0;
   return h(Sheet, { title: "بطاقة العضو", onClose, back:previous, viewId:m.id },
     h("div", { className: "profile-lead" },
-      h("div", { className: "avatar" }, isL ? h(Icon, { n: "Crown", size: 26 }) : initial(m.name)),
+      h("div", { className: "avatar soa-avatar" }, h(Logo, { size: 42 })),
       h("div", { className: "flex-fill" },
         h("bdi", { className: "profile-name" }, m.name),
         h("div", { className: "member-badges" },
@@ -1098,8 +1136,8 @@ function MemberCard({ row, low, onOpen, podium }) {
   return h("button", { type: "button", className: "mcard" + (low ? " low" : "") + (m.leader ? " chief" : "") + (podium ? " podium podium-" + podium : ""),
     onClick: () => onOpen(m.id), "aria-haspopup": "dialog" },
     h("span", { className: "person" },
-      h("span", { className: "avatar", "aria-hidden": true },
-        podium ? h("b", { className: "podium-num" }, podium) : mark ? h(Icon, { n: mark, size: 22 }) : initial(m.name)),
+      h("span", { className: "avatar soa-avatar", "aria-hidden": true },
+        podium ? h("b", { className: "podium-num" }, podium) : h(Logo, { size: 34 })),
       h("span", { className: "person-text" },
         h("bdi", { className: "mc-name" }, m.name),
         m.fake && h("small", {className:"owner-label t-gold"}, row.owner ? h(React.Fragment, null, "الأصلي · ", h("bdi", null, row.owner.name), " · ", h("bdi", null, row.owner.weid)) : "الحساب الأصلي غير محدد"),
@@ -2417,7 +2455,7 @@ function SkeletonScreen() {
     h("div", { className: "reaper-sigil", "aria-hidden": true },
       h("span", { className: "reaper-ring r1" }),
       h("span", { className: "reaper-ring r2" }),
-      h("span", { className: "reaper-core" }, h(Icon, { n: "Skull", size: 32 }))),
+      h("span", { className: "reaper-core" }, h(Logo, { size: 42 }))),
     h("div", { className: "reaper-mark", dir: "ltr" }, "SOA"),
     h("div", { className: "reaper-sub" }, "جارٍ استدعاء البيانات…"));
 }
@@ -2660,7 +2698,7 @@ function App() {
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       return;
     }
-    if (k !== tab || sub) { navHistory.current.push(currentRoute()); history.pushState({ nav: 1 }, ""); }
+    if (k !== tab || sub) { navHistory.current.push(currentRoute()); history.pushState({ nav: 1 }, ""); flashReaper(); }
     returning.current = false;
     setTab(k);
     setSub(null);

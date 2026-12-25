@@ -1487,6 +1487,24 @@ body{
   .reaper-ring,.reaper-core,.reaper-sub{animation:none!important}
 }
 
+/* SOA emblem in member avatars & ghostly Reaper flash on board transitions */
+.soa-avatar{overflow:hidden;padding:3px}
+.soa-avatar .logo-img{display:grid!important;place-items:center}
+.soa-avatar .logo-img::after,.soa-avatar .logo-img::before{display:none!important}
+.soa-avatar .logo-img img{width:100%!important;height:100%!important;object-fit:contain!important;filter:drop-shadow(0 0 6px rgba(186,214,255,.35))}
+.reaper-core .logo-img::after,.reaper-core .logo-img::before{display:none!important}
+.reaper-core .logo-img img{width:100%!important;height:100%!important;object-fit:contain!important;filter:drop-shadow(0 0 10px rgba(186,214,255,.55))}
+.reaper-flash{
+  position:fixed;inset:0;z-index:920;pointer-events:none;
+  display:grid;place-items:center;
+  background:radial-gradient(ellipse 320px 300px at 50% 48%,rgba(120,160,235,.12),rgba(6,8,13,.22) 55%,transparent 78%);
+  will-change:transform,opacity;
+}
+.reaper-flash svg{
+  width:min(68vw,250px);height:auto;
+  filter:drop-shadow(0 0 18px rgba(154,194,255,.55));
+}
+
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
