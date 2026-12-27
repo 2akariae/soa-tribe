@@ -6,12 +6,20 @@ const env = {
   window: {addEventListener() {}}, document: {addEventListener() {}, documentElement: {classList: {add() {}}}},
   React: {createContext() {}}, setTimeout() {}, crypto: require("node:crypto").webcrypto
 };
-const { shuffleTurns, startRotation, advanceRotation, rotationChange, currentWeekKey } =
-  vm.runInNewContext(code + "\n;({shuffleTurns,startRotation,advanceRotation,rotationChange,currentWeekKey})", env);
+const { shuffleTurns, startRotation, advanceRotation, rotationChange, weekDeadline, currentWeekKey } =
+  vm.runInNewContext(code + "\n;({shuffleTurns,startRotation,advanceRotation,rotationChange,weekDeadline,currentWeekKey})", env);
 const wk = "2026-12-19", next = "2026-12-26", later = "2027-01-02";
 const localHour = new Intl.DateTimeFormat("en-GB", { timeZone:"Africa/Casablanca", hour:"2-digit", hourCycle:"h23" });
 const cutoff = [19,20,21,22].map(hour => Date.UTC(2026,11,26,hour)).find(t => localHour.format(t)==="21");
 assert.ok(cutoff);
+assert.equal(weekDeadline(currentWeekKey(cutoff - 1000)), cutoff);
+assert.equal(weekDeadline(currentWeekKey(cutoff)), cutoff + 7 * 86400000);
+for (const date of ["2026-02-14", "2026-03-21"]) {
+  const end = weekDeadline(date);
+  assert.equal(currentWeekKey(end - 1), date);
+  assert.notEqual(currentWeekKey(end), date);
+  assert.equal(localHour.format(end), "21");
+}
 assert.equal(currentWeekKey(cutoff-1000), wk);
 assert.equal(currentWeekKey(cutoff), next);
 const ids = ["a","b","c","d","e"];

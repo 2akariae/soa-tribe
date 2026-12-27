@@ -32,6 +32,18 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.evaluate(() => { const wk = currentWeekKey(); window.__seedActivity(wk, { a1: 1200, a2: 400 }); }); await p.waitForTimeout(400);
   const al = await p.locator('.alerts').innerText().catch(() => '');
   ok(/تحت 900/.test(al) && /تالف/.test(al), 'home alerts: ' + al.replace(/\n/g, ' | '));
+  ok(await p.evaluate(() => {
+    const db = structuredClone(window.__data());
+    const wk = currentWeekKey();
+    const m = db.members.find(x=>x.id==='a2');
+    m.excused = true;
+    return !lowActivity(m,400) && buildReport(db,wk).low===0 &&
+      !lowActivity({fake:true},400) && lowActivity({},400) && !lowActivity({},900);
+  }), 'activity alerts and report respect exemptions');
+  const clock = p.locator('.timer-value');
+  const seconds = await clock.last().textContent();
+  await p.waitForFunction(value => document.querySelector('.timer-unit:last-child .timer-value').textContent !== value, seconds, {timeout:3000});
+  ok(await clock.count()===4, 'weekly clock ticks in seconds');
   // report
   await more(p, 'تقرير الأسبوع');
   const rep = await p.locator('#report-text').innerText();
@@ -49,7 +61,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.evaluate(() => history.back()); await p.waitForTimeout(300);
   // backup export/import
   await more(p, 'نسخة احتياطية');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("تنزيل نسخة احتياطية")')]);
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("نسخة JSON")')]);
   const fp = path.resolve(__dirname, 'bk.json'); await dl.saveAs(fp);
   const bk = JSON.parse(fs.readFileSync(fp, 'utf8'));
   ok(bk.app === 'soa-tribe' && bk.members.length === 4 && !('users' in bk), 'backup export content');
@@ -88,6 +100,12 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await p.locator('.mcard').count() === 4, 'clear search restores all members');
   await p.click('.mcard:has-text("Ahmed")');
   ok(await iconsVisible(), 'profile buttons have icons');
+  await p.click('.profile-management .btn-danger');
+  await p.click('.kick-reasons button:first-child');
+  ok(!!await p.inputValue('#kick-reason'), 'kick reason selected in popup');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.profile-lead');
+  ok(await p.evaluate(()=>window.__data().members.some(m=>m.id==='a1')), 'cancel kick keeps member');
   const ahmed = () => p.evaluate(() => window.__data().members.find(x => x.id === 'a1'));
   await p.click('.profile-actions button:has-text("وسم حساب وهمي")');
   ok(await p.locator('.pick-item:has-text("Ahmed")').count() === 0, 'cannot own self');
@@ -95,6 +113,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.click('.pick-item:has-text("Aya")');
   await p.click('.sheet .btn-gold');
   ok((await ahmed()).ownerId === 'a2' && (await ahmed()).fake, 'fake linked by stable member id');
+  ok(await p.locator('.note.warn:has-text("حساب وهمي")').count()===0, 'fake account banner removed');
   await p.click('.sheet-back');
   await p.click('.mcard .mc-name:has-text("Aya")');
   ok(await p.locator('.owner-info').innerText().then(s => s.includes('Ahmed')), 'owner shows linked fake');
@@ -125,6 +144,9 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.waitForSelector('.sheet', { state: 'detached' });
   ok(await p.evaluate(() => document.body.style.overflow !== 'hidden'), 'scroll unlocked after dialog closes');
   await p.click('.nav-btn:has-text("السرقات")');
+  await p.click('.options-trigger');
+  ok(await p.locator('.sheet .btn-danger').count()===2, 'reset options open in dialog');
+  await p.click('.sheet-back');
   await p.click('.list-row:has-text("Ahmed") .step.plus');
   ok(await p.inputValue('#st-a1') === '8', 'step increments once per click');
   await p.click('.header .back-action');
@@ -156,6 +178,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.click('.turn-row');
   await p.fill('#turn-search', 'Aya');
   await p.click('.turn-row');
+  await p.click('.turn-edit .pick-choice');
   await p.fill('#turn-member','55512345');
   ok(await p.locator('.pick-item').count()===1, 'unique priority member by ID');
   await p.click('.pick-item');
@@ -170,6 +193,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await p.evaluate(() => window.__data().rotation.queue[1] === 'a2'), 'reserved second place');
   ok(await p.evaluate(() => !('pins' in window.__data().rotation) && !!window.__data().rotation.share), 'no priority list on shared document');
   ok(await p.locator('.turn-slot').count() === 1, 'leader sees private priority');
+  await p.click('.turn-edit .pick-choice');
   await p.fill('#turn-member','48213907');
   await p.click('.pick-item');
   await p.click('.turn-apply');
@@ -181,12 +205,17 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.waitForSelector('.turn-start');
   ok(await p.locator('.turn-start').isDisabled(), 'reset clears selection');
   ok(await p.evaluate(() => !window.__data().rotation.share), 'reset revokes viewer link');
-  await p.click('.turn-tabs button:first-child');
+  await p.click('.turn-tabs button:first-of-type');
+  await p.click('.chest-picker .pick-choice');
+  await p.fill('#chest-member-search','Aya');
+  await p.click('.pick-item');
+  ok(await p.locator('.sugg button.on:has-text("Aya")').count()===1, 'recipient selected from popup');
   ok(await p.locator('.daynav').count() === 1, 'existing chest records still accessible');
   for (const width of [320, 390, 1280]) {
     await p.setViewportSize({width, height:800});
     for (const tab of [0,1,2,3,4]) {
       await p.locator('.nav-btn').nth(tab).click();
+      await p.waitForTimeout(350);
       ok(await iconsVisible(), 'icon buttons visible on tab ' + tab);
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow ' + width + ' tab ' + tab);
     }
