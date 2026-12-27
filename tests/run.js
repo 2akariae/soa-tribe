@@ -4,19 +4,26 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const b = await chromium.launch(); const errs = []; let fails = 0;
   const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
   const intro = await b.newPage({viewport:{width:390,height:800}});
+  await intro.route('**/tests/logo-emblem.webp', route=>route.fulfill({path:path.resolve(__dirname,'../logo-emblem.webp'),contentType:'image/webp'}));
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
   await intro.waitForSelector('.gate-playing');
-  await intro.click('.thunder-audio');
-  await intro.waitForSelector('.thunder-audio[aria-pressed=true]');
-  await intro.waitForSelector('.struck',{timeout:5500});
-  ok(await intro.locator('.splash canvas,.splash video').count()===0,'no old effects during lightning');
-  await intro.waitForFunction(()=>['.splash','.night-stage','.gate-brand','.gate-brand strong'].every(selector=>{
+  ok(await intro.locator('.thunder-audio,.night-bolt,.gate-scars,.splash audio').count()===0, 'silent gate without bolt or drawn blood');
+  await intro.waitForFunction(()=>['.splash','.night-stage','.gate-brand','.gate-brand strong','.gate-brand .logo-img'].every(selector=>{
     const node=document.querySelector(selector);
     return node && +getComputedStyle(node).opacity>.85;
-  }),null,{timeout:3000});
-  ok(true,'emblem visible after lightning');
+  }),null,{timeout:6000});
+  ok(await intro.locator('.gate-brand img').evaluate(img=>img.naturalWidth>0),'emblem emerges from darkness');
   await intro.waitForSelector('.splash',{state:'detached',timeout:10000});
   ok(await intro.locator('html.booting,.night-stage').count()===0,'intro releases app');
+  const tabs = intro.locator('.nav-btn');
+  await tabs.nth(1).click();
+  await tabs.nth(2).click();
+  ok(await intro.locator('.reaper-flash').count()===1,'rapid navigation replaces the previous Reaper');
+  ok(await intro.locator('.reaper-flash img').evaluate(img=>!/(invert|grayscale)/.test(getComputedStyle(img).filter)), 'Reaper retains emblem colors');
+  await intro.waitForSelector('.reaper-flash',{state:'detached',timeout:1500});
+  await intro.emulateMedia({reducedMotion:'reduce'});
+  await tabs.first().click();
+  ok(await intro.locator('.reaper-flash').count()===0,'reduced motion skips Reaper');
   await intro.close();
   const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
     p.on('pageerror', e => errs.push(m + ': ' + e.message));

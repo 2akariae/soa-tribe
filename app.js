@@ -247,16 +247,17 @@ function flashReaper() {
   img.alt = "";
   img.decoding = "async";
   img.onerror = () => { if (!img.dataset.fb) { img.dataset.fb = "1"; img.src = "logo.jpeg"; } };
-  wrap.appendChild(img);
+  const mark = document.createElement("span");
+  mark.className = "reaper-emblem";
+  mark.appendChild(img);
+  wrap.appendChild(mark);
   document.body.appendChild(wrap);
   const anim = wrap.animate([
-    { opacity: 0, transform: "scale(.78) translateY(28px)" },
-    { opacity: .46, transform: "scale(.96) translateY(4px)", offset: .24 },
-    { opacity: .32, transform: "scale(.99)", offset: .36 },
-    { opacity: .64, transform: "scale(1.055) translateY(-4px)", offset: .52 },
-    { opacity: .47, transform: "scale(1.09) translateY(-9px)", offset: .70 },
-    { opacity: 0, transform: "scale(1.24) translateY(-25px)" }
-  ], { duration: 1650, easing: "ease-in-out" });
+    { opacity: 0 },
+    { opacity: .84, offset: .24 },
+    { opacity: .74, offset: .51 },
+    { opacity: 0 }
+  ], { duration: 940, easing: "linear" });
   anim.onfinish = anim.oncancel = () => wrap.remove();
 }
 function burstParticles(el, tone = "platinum") {
@@ -616,58 +617,9 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
-// A short crack followed by a low rumble, created only after a sound tap.
-function thunder(audio) {
-  if (!audio || audio.state !== "running") return;
-  const now=audio.currentTime;
-  const buffer=audio.createBuffer(1,Math.floor(audio.sampleRate*2.35),audio.sampleRate);
-  const samples=buffer.getChannelData(0);
-  for(let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
-  for (const [delay,frequency,gain,decay] of [[0,2300,.17,.22],[.025,220,.94,1.7],[.24,135,.62,2.1]]) {
-    const src=audio.createBufferSource(), low=audio.createBiquadFilter(), volume=audio.createGain();
-    src.buffer=buffer;
-    const t=now+delay;
-    low.frequency.setValueAtTime(frequency,t);
-    low.frequency.exponentialRampToValueAtTime(58,t+decay);
-    volume.gain.setValueAtTime(0,t);
-    volume.gain.linearRampToValueAtTime(gain,t+.012);
-    volume.gain.exponentialRampToValueAtTime(.001,t+decay);
-    src.connect(low).connect(volume).connect(audio.destination);
-    src.start(t);
-  }
-}
-
-function Lightning() {
-  const h=React.createElement;
-  const branches=useMemo(()=>{
-    const fork=(x,y,endX,endY,roughness,depth)=>{
-      if(!depth)return " L"+endX.toFixed(1)+" "+endY.toFixed(1);
-      const midX=(x+endX)/2+(Math.random()-.5)*roughness;
-      const midY=(y+endY)/2+(Math.random()-.5)*roughness*.44;
-      return fork(x,y,midX,midY,roughness*.58,depth-1)+fork(midX,midY,endX,endY,roughness*.58,depth-1);
-    };
-    const paths=[[105,-8,177,116],[177,116,146,212],[146,212,214,318],
-      [177,116,308,209],[146,212,12,339],[146,212,295,281],[105,-8,12,158],[214,318,363,409]];
-    return paths.map(([x,y,a,b])=>"M"+x+" "+y+fork(x,y,a,b,58,6));
-  },[]);
-  return h("svg",{className:"night-bolt",viewBox:"0 0 400 800",preserveAspectRatio:"none",fill:"none"},
-    branches.map((d,i)=>h("path",{key:i,d,stroke:i<3?"#f6fbff":"#b3c9f5",strokeWidth:i<3?1.6:.58,opacity:i<3?1:.64})));
-}
-
 function Splash({ onDone }) {
   const h = React.createElement;
   const [ready, setReady] = useState(false);
-  const [sound,setSound]=useState(false);
-  const [struck,setStruck]=useState(false);
-  const audio=useRef(null);
-  const Audio=window.AudioContext || window.webkitAudioContext;
-  const toggleSound=()=>{
-    if(audio.current){audio.current.close();audio.current=null;setSound(false);return;}
-    const context=new Audio();
-    audio.current=context;
-    context.resume().then(()=>{if(audio.current===context)setSound(true);}).catch(()=>context.close());
-  };
-  useEffect(()=>()=>{audio.current?.close();audio.current=null;},[]);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
   const finish = () => {
     document.documentElement.classList.remove("booting");
@@ -694,79 +646,26 @@ function Splash({ onDone }) {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const strike=setTimeout(()=>{setStruck(true);thunder(audio.current);},3500);
-    const reveal=setTimeout(()=>document.documentElement.classList.remove("booting"),5920);
-    const end=setTimeout(finish,6500);
+    const reveal=setTimeout(()=>document.documentElement.classList.remove("booting"),5380);
+    const end=setTimeout(finish,5900);
     const hide=()=>{if(document.hidden)finish();};
     document.addEventListener("visibilitychange",hide);
     return ()=>{
       document.removeEventListener("visibilitychange",hide);
-      [strike,reveal,end].forEach(clearTimeout);
+      [reveal,end].forEach(clearTimeout);
     };
   },[ready]);
-  const scarLeft = h("svg", { className: "gate-scars", viewBox: "0 0 120 320", preserveAspectRatio: "none" },
-    h("defs", null,
-      h("radialGradient", { id: "bh-l", cx: "50%", cy: "50%", r: "50%" },
-        h("stop", { offset: "0%", stopColor: "#020101" }),
-        h("stop", { offset: "55%", stopColor: "#140806" }),
-        h("stop", { offset: "85%", stopColor: "#3a2216", stopOpacity: ".7" }),
-        h("stop", { offset: "100%", stopColor: "#000", stopOpacity: "0" })),
-      h("linearGradient", { id: "bld-l", x1: "0", y1: "0", x2: "0", y2: "1" },
-        h("stop", { offset: "0%", stopColor: "#5e0608", stopOpacity: ".92" }),
-        h("stop", { offset: "65%", stopColor: "#3a0204", stopOpacity: ".88" }),
-        h("stop", { offset: "100%", stopColor: "#1d0002", stopOpacity: ".75" }))),
-    h("path", { d: "M68 92 C78 86 92 94 90 108 C88 122 82 146 84 186 C85 204 82 222 81 242 C80 222 77 195 76 164 C74 134 62 118 58 104 C56 96 61 94 68 92 Z", fill: "url(#bld-l)" }),
-    h("path", { d: "M34 156 C44 150 56 158 53 170 C50 182 47 212 48 258 C48 270 46 286 45 294 C44 282 42 250 41 214 C40 186 28 174 28 164 C28 159 31 158 34 156 Z", fill: "url(#bld-l)" }),
-    h("circle", { cx: 66, cy: 96, r: 9.5, fill: "url(#bh-l)" }),
-    h("circle", { cx: 66, cy: 96, r: 3.4, fill: "#010000" }),
-    h("path", { d: "M66 96 L53 84 M66 96 L79 88 M66 96 L60 112 M66 96 L75 108", stroke: "#180a06", strokeWidth: 1.1, opacity: ".85" }),
-    h("circle", { cx: 36, cy: 162, r: 8.5, fill: "url(#bh-l)" }),
-    h("circle", { cx: 36, cy: 162, r: 3.1, fill: "#010000" }),
-    h("path", { d: "M36 162 L24 154 M36 162 L48 152 M36 162 L29 177", stroke: "#180a06", strokeWidth: 1, opacity: ".85" }),
-    h("circle", { cx: 88, cy: 214, r: 7, fill: "url(#bh-l)" }),
-    h("circle", { cx: 88, cy: 214, r: 2.5, fill: "#010000" }),
-    h("circle", { cx: 74, cy: 118, r: 2.2, fill: "#5a0608", opacity: ".85" }),
-    h("circle", { cx: 52, cy: 142, r: 1.8, fill: "#480406", opacity: ".8" }),
-    h("circle", { cx: 92, cy: 134, r: 1.6, fill: "#5a0608", opacity: ".75" })
-  );
-  const scarRight = h("svg", { className: "gate-scars", viewBox: "0 0 120 320", preserveAspectRatio: "none" },
-    h("defs", null,
-      h("radialGradient", { id: "bh-r", cx: "50%", cy: "50%", r: "50%" },
-        h("stop", { offset: "0%", stopColor: "#020101" }),
-        h("stop", { offset: "55%", stopColor: "#140806" }),
-        h("stop", { offset: "85%", stopColor: "#3a2216", stopOpacity: ".7" }),
-        h("stop", { offset: "100%", stopColor: "#000", stopOpacity: "0" })),
-      h("linearGradient", { id: "bld-r", x1: "0", y1: "0", x2: "0", y2: "1" },
-        h("stop", { offset: "0%", stopColor: "#610609", stopOpacity: ".92" }),
-        h("stop", { offset: "65%", stopColor: "#3b0204", stopOpacity: ".88" }),
-        h("stop", { offset: "100%", stopColor: "#1d0002", stopOpacity: ".75" }))),
-    h("path", { d: "M22 118 C42 126 62 146 72 164 C60 156 42 140 20 132 Z", fill: "url(#bld-r)", opacity: ".88" }),
-    h("path", { d: "M42 126 C52 124 62 132 58 144 C54 156 53 196 54 248 C54 268 52 284 51 296 C50 280 48 242 47 196 C46 164 36 146 37 134 C37 129 39 127 42 126 Z", fill: "url(#bld-r)" }),
-    h("path", { d: "M76 74 C83 72 90 78 88 86 C86 96 84 124 85 154 C85 166 84 176 83 184 C82 174 80 150 79 124 C78 102 72 88 72 80 C72 76 74 75 76 74 Z", fill: "url(#bld-r)" }),
-    h("circle", { cx: 44, cy: 132, r: 9.5, fill: "url(#bh-r)" }),
-    h("circle", { cx: 44, cy: 132, r: 3.4, fill: "#010000" }),
-    h("path", { d: "M44 132 L32 120 M44 132 L58 126 M44 132 L36 147", stroke: "#180a06", strokeWidth: 1.1, opacity: ".85" }),
-    h("circle", { cx: 80, cy: 78, r: 8, fill: "url(#bh-r)" }),
-    h("circle", { cx: 80, cy: 78, r: 2.8, fill: "#010000" }),
-    h("path", { d: "M80 78 L69 69 M80 78 L92 73 M80 78 L86 92", stroke: "#180a06", strokeWidth: 1, opacity: ".85" }),
-    h("circle", { cx: 64, cy: 158, r: 2.2, fill: "#5a0608", opacity: ".82" }),
-    h("circle", { cx: 30, cy: 146, r: 1.7, fill: "#480406", opacity: ".78" }),
-    h("circle", { cx: 70, cy: 104, r: 1.9, fill: "#5a0608", opacity: ".75" })
-  );
-  return h("div",{className:"splash"+(ready?" gate-playing":"")+(struck?" struck":"")},
+  return h("div",{className:"splash"+(ready?" gate-playing":"")},
     h("div",{className:"gate-wall","aria-hidden":true},
       h("div",{className:"gate-frame"},
         h("div",{className:"gate-dust"}),
-        h("div",{className:"gate-leaf gate-left"}, scarLeft),
-        h("div",{className:"gate-leaf gate-right"}, scarRight),
+        h("div",{className:"gate-leaf gate-left"}),
+        h("div",{className:"gate-leaf gate-right"}),
         h("div",{className:"gate-light"}))),
     h("div",{className:"night-stage","aria-hidden":true},
-      h(Lightning),
-      h("div",{className:"gate-brand"},h(Logo,{size:168}),h("strong",{dir:"ltr"},"SOA"))),
-    Audio && !struck && h("button",{type:"button",className:"thunder-audio","aria-pressed":sound,onClick:toggleSound,
-      "aria-label":"\u0635\u0648\u062a \u0627\u0644\u0631\u0639\u062f"},
-      h("svg",{width:22,height:22,viewBox:"0 0 24 24",stroke:"currentColor",strokeWidth:1.7,fill:"none",strokeLinecap:"round",strokeLinejoin:"round"},
-        h("path",{d:"M3 9h4l5-4v14l-5-4H3z"}),h("path",{d:sound?"M16 8q4 4 0 8M19 5q7 7 0 14":"M16 10l5 5m0-5-5 5"}))),
+      h("div",{className:"gate-brand"},
+        h("div",{className:"reaper-emblem"},h(Logo,{size:168})),
+        h("strong",{dir:"ltr"},"SOA"))),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
 

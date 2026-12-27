@@ -883,12 +883,11 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
 .gate-left::after{left:100%}
 .gate-right::after{left:auto;right:100%;transform:rotateY(-90deg);transform-origin:right;background:linear-gradient(90deg,#e9b775,#70482c 32%,#170e09)}
 .gate-light{position:absolute;left:51%;top:1%;height:98%;width:2px;opacity:0;pointer-events:none;
-  background:linear-gradient(transparent,#ffd18f 36% 65%,transparent);box-shadow:0 0 12px 2px #f0b66496,0 0 50px 9px #e69e46a1}
-.gate-scars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.92}
+  background:linear-gradient(transparent,#ff946e 36% 65%,transparent);box-shadow:0 0 12px 2px #e0432096,0 0 50px 9px #9d210fa1}
 @media(max-aspect-ratio:2/3){.splash::before{display:none}.gate-wall{mask-image:none}}
 @media(max-height:480px){.gate-brand{scale:.7}}
 @media(prefers-reduced-motion:no-preference){
-  .gate-playing{animation:gate-fade .56s ease-in 5.92s forwards}
+  .gate-playing{animation:gate-fade .5s ease-in 5.38s forwards}
   .gate-playing .gate-wall{animation:gate-camera 3.28s linear both,gate-fade .85s ease-in 2.43s forwards}
   .gate-playing .gate-light{animation:gate-seam 1.24s ease both}
   .gate-playing .gate-leaf{animation:gate-open 2.35s cubic-bezier(.44,.03,.18,1) .42s both}
@@ -903,8 +902,6 @@ body{background-image:radial-gradient(ellipse at 90% 0%,#26233266,transparent 52
 @keyframes gate-shadow{0%{opacity:0}45%{opacity:1}100%{opacity:.64;background-color:#050302cf}}
 @keyframes gate-seam{0%,14%,100%{opacity:0}49%{opacity:.82}78%{opacity:.1}}
 @keyframes gate-camera{0%{transform:scale(1)}45%{transform:scale(1.13)}73%{transform:scale(1.55)}100%{transform:scale(3.35)}}
-@keyframes gate-brand-in{from{opacity:0;transform:translateY(7px) scale(.76)}to{opacity:1;transform:none}}
-@keyframes gate-shine{to{background-position:-60% 0}}
 @keyframes gate-fade{to{opacity:0}}
 
 .login-logo .logo-img::before{z-index:1;background:linear-gradient(155deg,#ffdf9855,#efb77440 56%,#ffda8d66);mix-blend-mode:screen}
@@ -1092,37 +1089,50 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
  @keyframes track-time{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 }
 @media(prefers-reduced-motion:reduce){.show-first,.show-progress{display:none}}
-/* One strike, followed by a gradual silver reveal. */
-.thunder-audio{position:absolute;z-index:5;right:18px;top:calc(18px + env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border:1px solid #fff3;border-radius:50%;background:#05070a9c;color:#dae5f4}
-.thunder-audio[aria-pressed=true]{color:#eff7ff;border-color:#b6d6ff99}
-.night-stage{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;overflow:hidden;background:#010103;opacity:0;z-index:2}
-.night-stage::before,.night-stage::after{content:"";position:absolute;inset:0;opacity:0}
-.night-stage::before{background:radial-gradient(ellipse at 50% 40%,#d1e5ff 0%,#6882b599 23%,#192e5280 46%,transparent 75%)}
-.night-stage::after{background:radial-gradient(ellipse at 50% 45%,transparent 25%,#01010377 68%,#000 98%)}
-.night-bolt{position:absolute;width:min(100%,72svh);height:100%;top:0;opacity:0;filter:drop-shadow(0 0 3px #abd6ff) drop-shadow(0 0 11px #79a3ff)}
-.night-stage .gate-brand{position:relative;z-index:1;gap:clamp(16px,3svh,32px)}
-
-.night-stage .logo-img{width:min(54vw,23svh,220px)!important;height:auto!important;aspect-ratio:.8316;isolation:isolate}
-.night-stage .logo-img img{filter:saturate(.38) brightness(1.48) contrast(1.12) drop-shadow(0 0 1px #e0efffcc) drop-shadow(0 0 8px #92bfff55)}
-.night-stage .logo-img::before{z-index:1;background:linear-gradient(145deg,#daf0ff66,#647f9a22 43%,#c9e6ff55 68%,#5f779633);mix-blend-mode:screen}
-.night-stage .logo-img::after{z-index:2}
-.night-stage strong{color:#e2edfb;text-shadow:0 0 16px #a5cbff55;letter-spacing:.45em;text-indent:.45em}
-.night-stage strong::after{content:"";display:block;width:100%;height:1px;margin-top:12px;background:linear-gradient(90deg,transparent,#bad6ff99,#fff,#bad6ff99,transparent)}
+/* Doorway fades to black before the eyes and emblem emerge. */
+.night-stage{
+  position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;
+  overflow:hidden;background:#030202;opacity:0;z-index:2
+}
+.night-stage::before{
+  content:"";position:absolute;width:min(144vw,95svh);aspect-ratio:1;
+  background:radial-gradient(ellipse at 42% 42%,#82140644,transparent 45%),
+    radial-gradient(ellipse at 65% 48%,#63100a55,transparent 48%);
+  opacity:0
+}
+.night-stage .gate-brand{position:relative;gap:clamp(12px,2svh,22px)}
+.reaper-emblem{display:block;position:relative;aspect-ratio:790/950;line-height:0}
+.reaper-emblem img{display:block;width:100%;height:100%;object-fit:contain}
+.night-stage .reaper-emblem{width:min(65vw,32svh,300px)}
+.night-stage .logo-img{width:100%!important;height:100%!important;display:block}
+.night-stage .logo-img img{filter:brightness(1.16) saturate(1.18)}
+.night-stage .logo-img::before,.night-stage .logo-img::after{display:none}
+.night-stage strong{color:#d8b990;text-shadow:0 0 20px #9c2c1680;letter-spacing:.48em;text-indent:.48em}
+/* Eye sockets in the original 790 x 950 emblem. */
+.reaper-emblem::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 3.4% 2.6% at 48.4% 40.9%,#ffb48e 4%,#ff2410 19%,#b70000a8 50%,transparent),
+    radial-gradient(ellipse 3.4% 2.6% at 57% 40.5%,#ffb48e 4%,#ff2410 19%,#b70000a8 50%,transparent)
+}
 @media(prefers-reduced-motion:no-preference){
- .gate-playing .night-stage{animation:nightfall .76s ease-in 2.46s forwards}
- .struck .night-stage::before{animation:sky-strike .85s ease-out both}
- .struck .night-bolt{animation:bolt-trace .74s linear both}
- .struck .night-stage::after{opacity:1}
- .struck .gate-brand{animation:night-arrival 1.65s ease-in-out .18s both,night-focus 2.85s cubic-bezier(.16,.6,.28,1) both}
- .struck .gate-brand strong{animation:night-title .93s ease-out 1s both}
- .struck .logo-img::after{animation:gate-shine 1.12s ease-in-out 1.08s both}
+ .gate-playing .night-stage{animation:nightfall .55s ease-in 2.52s forwards}
+ .gate-playing .night-stage::before{animation:ember-mist 2.65s ease-out 3.15s both}
+ .gate-playing .gate-brand{animation:night-arrival 2.82s ease-out 3s both}
+ .gate-playing .reaper-emblem::after{animation:ember-eyes 2.4s ease 3s both}
+ .gate-playing .logo-img{animation:emblem-emerge 1.36s ease-out 3.46s both}
+ .gate-playing .gate-brand strong{animation:night-title .74s ease-out 4.2s both}
 }
 @keyframes nightfall{to{opacity:1}}
-@keyframes sky-strike{0%{opacity:0}9%{opacity:.72}22%{opacity:.3}100%{opacity:0}}
-@keyframes bolt-trace{0%{clip-path:inset(0 0 98%);opacity:0}13%{clip-path:inset(0);opacity:1}37%{opacity:.82}100%{opacity:0;clip-path:inset(0)}}
-@keyframes night-arrival{from{opacity:0}to{opacity:1}}
-@keyframes night-focus{from{transform:translateY(12px) scale(.8)}to{transform:translateY(0) scale(1.04)}}
-@keyframes night-title{from{opacity:0;letter-spacing:.8em;text-indent:.8em;transform:translateY(7px)}to{opacity:1;letter-spacing:.45em;text-indent:.45em;transform:none}}
+@keyframes ember-mist{from{opacity:0;transform:translateX(-8%)}to{opacity:1;transform:translateX(4%)}}
+@keyframes night-arrival{
+  from{opacity:0;transform:scale(.88)}
+  15%{opacity:1}
+  56%{opacity:1;transform:scale(.97)}
+  to{opacity:1;transform:scale(1.04)}
+}
+@keyframes ember-eyes{0%{opacity:0}20%{opacity:1}50%{opacity:.55}68%{opacity:1}100%{opacity:.38}}
+@keyframes emblem-emerge{from{opacity:0}32%{opacity:.12}62%{opacity:.9}to{opacity:1}}
+@keyframes night-title{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* Gacha weekly tracker & save error banner */
 .save-error-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
@@ -1514,16 +1524,16 @@ body{
 .reaper-core .logo-img::after,.reaper-core .logo-img::before{display:none!important}
 .reaper-core .logo-img img{width:100%!important;height:100%!important;object-fit:contain!important;filter:drop-shadow(0 0 10px rgba(186,214,255,.55))}
 .reaper-flash{
-  position:fixed;inset:0;z-index:70;pointer-events:none;
-  display:grid;place-items:center;
-  background:radial-gradient(ellipse 320px 300px at 50% 48%,rgba(0,0,0,.92),rgba(3,5,9,.78) 55%,rgba(0,0,0,.32));
-  will-change:transform,opacity;
+  position:fixed;inset:0;z-index:70;pointer-events:none;display:grid;place-items:center;
+  background:radial-gradient(ellipse min(58vw,270px) min(60vw,310px),#030101f5 20%,#100403b0 58%,transparent)
 }
-.reaper-flash img{
-  width:min(66vw,260px);height:auto;object-fit:contain;
-  filter:grayscale(.92) invert(.9) brightness(1.12) contrast(1.22) drop-shadow(0 8px 26px #8eb3d677);
+.reaper-flash .reaper-emblem{width:min(53vw,38svh,222px);animation:reaper-pass .94s cubic-bezier(.18,.62,.34,1) both}
+.reaper-flash img{filter:brightness(1.34) saturate(1.45) drop-shadow(0 3px 11px #7f11098a)}
+@keyframes reaper-pass{
+  0%{transform:translateY(8px) scale(.91)}
+  53%{transform:translateY(-2px) scale(1)}
+  100%{transform:translateY(-12px) scale(1.13)}
 }
-
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
@@ -1551,12 +1561,4 @@ body:has(.sheet-wrap) .toast-wrap .toast{padding:7px 12px;font-size:12px}
 @media(max-width:370px){
   .sticky-bar{margin-inline:-12px;padding-inline:12px}
   .sheet-body{padding-inline:12px}
-}
-@media(prefers-reduced-motion:no-preference){
-  .reaper-flash img{animation:reaper-focus 1650ms ease-in-out both}
-}
-@keyframes reaper-focus{
-  0%,100%{opacity:.15;translate:0 4%;rotate:-4deg}
-  40%{opacity:.92;translate:0 0;rotate:1deg}
-  62%{opacity:1;translate:0 -1%;rotate:0deg}
 }
