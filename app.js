@@ -200,7 +200,12 @@ const sumObj = (o) => Object.values(o || {}).reduce((a, v) => a + (parseInt(v, 1
 const sumMembers = (db, o) => { const ids = new Set(db.members.map((x) => x.id)); return Object.keys(o || {}).reduce((a, id) => a + (ids.has(id) ? parseInt(o[id], 10) || 0 : 0), 0); };
 const chestWeek = (c) => c.week || weekStart(c.date);
 const warnWeek = (w) => w.week || weekStart(w.date);
-const stealAll = (db) => Object.keys(db.stealing).reduce((s, k) => s + sumMembers(db, db.stealing[k]), 0);
+function stealTotals(stealing) {
+  const totals=new Map();
+  for(const period of Object.values(stealing)) for(const [id,value] of Object.entries(period || {}))
+    totals.set(id,(totals.get(id)||0)+(parseInt(value,10)||0));
+  return totals;
+}
 const stealPurge = (n) => { const ids = new Set(n.members.map((x) => x.id)); Object.keys(n.stealing).forEach((k) => { Object.keys(n.stealing[k] || {}).forEach((id) => { if (!ids.has(id)) delete n.stealing[k][id]; }); if (!Object.keys(n.stealing[k] || {}).length) delete n.stealing[k]; }); };
 const stealLife = (db, id) => Object.keys(db.stealing).reduce((s, k) => s + (parseInt((db.stealing[k] || {})[id], 10) || 0), 0);
 const stealWeek = (db, wk, id) => parseInt((db.stealing[STEAL_W + wk] || {})[id], 10) || 0;
@@ -237,8 +242,8 @@ function haptic(pattern = 12) {
 }
 function flashReaper() {
   if (typeof document === "undefined" || !document.body.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const old = document.querySelector(".reaper-flash");
-  if (old) old.remove();
+  // Let one continuous pass finish even when tabs change rapidly.
+  if (document.querySelector(".reaper-flash")) return;
   const wrap = document.createElement("div");
   wrap.className = "reaper-flash";
   wrap.setAttribute("aria-hidden", "true");
@@ -252,13 +257,17 @@ function flashReaper() {
   mark.appendChild(img);
   wrap.appendChild(mark);
   document.body.appendChild(wrap);
-  const anim = wrap.animate([
-    { opacity: 0 },
-    { opacity: .84, offset: .24 },
-    { opacity: .74, offset: .51 },
+  const duration = 1020;
+  mark.animate([
+    { transform: "translateY(7px) scale(.93)" },
+    { transform: "translateY(-9px) scale(1.09)" }
+  ], { duration, easing: "cubic-bezier(.28,.12,.48,1)", fill: "both" });
+  const fade = wrap.animate([
+    { opacity: 0, easing: "cubic-bezier(.32,0,.32,1)" },
+    { opacity: .8, offset: .37, easing: "cubic-bezier(.42,0,.4,1)" },
     { opacity: 0 }
-  ], { duration: 940, easing: "linear" });
-  anim.onfinish = anim.oncancel = () => wrap.remove();
+  ], { duration, fill: "both" });
+  fade.onfinish = fade.oncancel = () => wrap.remove();
 }
 function burstParticles(el, tone = "platinum") {
   if (typeof document === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -441,6 +450,7 @@ function SearchBox({ id, value, onChange, placeholder = "ابحث بالاسم �
 const Empty = ({ icon = "Skull", title, text }) => /* @__PURE__ */ React.createElement("div", { className: "empty" }, /* @__PURE__ */ React.createElement(Icon, { n: icon, size: 32, className: "t-gold" }), /* @__PURE__ */ React.createElement("b", null, title), text ? /* @__PURE__ */ React.createElement("span", null, text) : null);
 const SheetStack = [];
 let ignorePop = 0;
+let replacingSheet = null;
 window.addEventListener("popstate", () => {
   if (ignorePop > 0) {
     ignorePop--;
@@ -467,13 +477,21 @@ function Sheet({ title, onClose, children, back, viewId }) {
   useEffect(() => {
     const entry = { close: () => closeRef.current(), popped: false };
     SheetStack.push(entry);
-    history.pushState({ sheet: 1 }, "");
+    if (replacingSheet) replacingSheet = null;
+    else history.pushState({ sheet: 1 }, "");
     return () => {
       const i = SheetStack.indexOf(entry);
       if (i >= 0) SheetStack.splice(i, 1);
-      if (!entry.popped) {
-        ignorePop++;
-        history.back();
+      // A replacement dialog in the same commit inherits this history entry.
+      if (!entry.popped && history.state?.sheet) {
+        replacingSheet = entry;
+        queueMicrotask(() => {
+          if (replacingSheet !== entry) return;
+          replacingSheet = null;
+          if (!history.state?.sheet) return;
+          ignorePop++;
+          history.back();
+        });
       }
     };
   }, []);
@@ -690,7 +708,8 @@ function useClickFeedback() {
         { opacity: 0, transform: "scale(1.65)" }
       ], { duration: 480, easing: "cubic-bezier(.16,.84,.44,1)" });
       wave.onfinish = wave.oncancel = () => spot.remove();
-      for (let i = 0; i < 4; i++) {
+      if(navigator.hardwareConcurrency<=4 || navigator.deviceMemory<=4) return;
+      for (let i = 0; i < 2; i++) {
         const wisp = document.createElement("i");
         wisp.className = "soul-wisp";
         wisp.setAttribute("aria-hidden", "true");
@@ -880,6 +899,253 @@ function OwnerPicker({ member, members, save }) {
       h(Btn, {kind:"gold", icon:"Check", disabled:!chosen, onClick:()=>save(chosen)}, chosen ? "تأكيد الربط مع " + chosen.name : "اختر الحساب الأصلي"),
       (!member.fake || member.ownerId) && h(Btn, {icon:"UserX", onClick:()=>save(null)}, member.fake ? "إلغاء الربط فقط" : "تحديد صاحب الحساب لاحقاً"));
 }
+function GlobalSearch({ close, openMember }) {
+  const { db } = useApp();
+  const [q,setQ] = useState("");
+  const [detail,setDetail] = useState(null);
+  const [limit,setLimit] = useState(24);
+  const query = searchKey(q);
+  const results = useMemo(() => {
+    if (!query) return [];
+    const rows = [];
+    function add(item, category, icon, name, extra) {
+      const id = searchKey(item.weid);
+      const text = searchKey(name);
+      if (![id,text,...extra.map(searchKey)].some(s=>s.includes(query))) return;
+      rows.push({ item, category, icon, name, extra, score:id===query || text===query ? 0 : text.startsWith(query) ? 1 : 2 });
+    }
+    db.members.forEach(m=>add(m,"عضو","Users",m.name,[m.weid,m.rank]));
+    db.kicks.forEach(k=>add(k,"طرد","Ban",k.name,[k.weid,k.date,k.reason,k.by]));
+    db.events.forEach(e=>add(e,"فعالية","CalendarDays",e.title || e.name,[e.date,e.time,e.desc,e.by]));
+    return rows.sort((a,b)=>a.score-b.score);
+  },[db.members,db.kicks,db.events,query]);
+  useEffect(()=>{
+    if (!detail) document.getElementById("global-query")?.focus({preventScroll:true});
+  },[detail]);
+  return h(Sheet,{title:detail ? detail.category : "البحث الشامل",onClose:close,back:detail ? ()=>setDetail(null) : close},
+    detail ? h("article",{className:"result-detail"},
+      h("h3",null,detail.name),detail.extra.map((s,i)=>s && h("p",{key:i,dir:"auto"},s))) :
+    h(React.Fragment,null,
+      h(SearchBox,{id:"global-query",value:q,onChange:v=>{setQ(v);setLimit(24);},placeholder:"اسم أو معرّف أو عنوان فعالية"}),
+      h("small",{className:"sub",role:"status"},query ? results.length+" نتيجة" : "الأعضاء · قائمة الطرد · الفعاليات"),
+      h("div",{className:"search-results"},results.slice(0,limit).map(r=>
+        h("button",{key:r.icon+r.item.id,className:"pick-item",type:"button",
+          onClick:()=>r.icon==="Users" ? openMember(r.item.id) : setDetail(r)},
+          h(Icon,{n:r.icon,size:18}),h("span",{className:"pick-label"},h("bdi",null,r.name),
+            h("small",null,r.category," · ",r.extra[0])),h(Icon,{n:"ChevronLeft",size:16})))),
+      results.length>limit && h(Btn,{onClick:()=>setLimit(limit+24)},"عرض المزيد")));
+}
+
+function memberEvents(db,m) {
+  const rows = [];
+  const add = (date,icon,title,detail) => { if(date) rows.push({date,icon,title,detail}); };
+  add(m.joined,"UserPlus","الانضمام إلى القبيلة",m.weid);
+  for (const [field,label,icon] of [["activity","نشاط الأسبوع","Activity"],["donations","تبرعات الأسبوع","Trophy"],
+    ["stealing","السرقات","Swords"],["gacha","غاتشا","Gem"]]) {
+    for (const [key,values] of Object.entries(db[field] || {})) {
+      if (values?.[m.id] != null) add(key.replace(/^w:/,""),icon,label,nf(values[m.id]));
+    }
+  }
+  for(const [date,day] of Object.entries(db.attendance)) {
+    const record = day[m.id];
+    if(record) add(date,"CheckCircle2","الحضور",[record.in,record.out].filter(Boolean).map(fmtTime).join(" – "));
+  }
+  for(const c of db.chests) if((c.memberIds?.length ? c.memberIds : [c.memberId]).includes(m.id))
+    add(c.date || c.week,"Package",TIERS[c.type]?.label || "صندوق",c.note);
+  for(const w of db.warnings) if(w.memberId===m.id) add(w.date,"ShieldAlert","إنذار",w.reason);
+  for(const e of db.rotation?.history || []) if(e.member?.id===m.id) add(e.week,"CalendarDays","الدور الأسبوعي");
+  return rows.sort((a,b)=>b.date.localeCompare(a.date));
+}
+function MemberTimeline({member}) {
+  const {db} = useApp();
+  const [limit,setLimit] = useState(25);
+  const rows = useMemo(()=>memberEvents(db,member),[db,member]);
+  return h(React.Fragment,null,h("strong",null,member.name),
+    h("small",{className:"sub"},"السجلات المتاحة من الأحدث للأقدم · الأرقام الأسبوعية بتاريخ بداية الأسبوع"),
+    h("ol",{className:"member-history"},rows.slice(0,limit).map((row,i)=>
+      h("li",{key:i},h(Icon,{n:row.icon,size:17}),h("div",null,h("time",{dir:"ltr"},row.date),
+        h("b",null,row.title),row.detail && h("span",null,row.detail))))),
+    rows.length>limit && h(Btn,{onClick:()=>setLimit(limit+25)},"عرض المزيد"));
+}
+function weekStats(db,wk) {
+  const recorded = db.members.map(m=>db.activity[wk]?.[m.id]).filter(Number.isFinite);
+  return {wk,count:recorded.length,avg:recorded.length ? Math.round(recorded.reduce((n,v)=>n+v,0)/recorded.length) : null};
+}
+function decliningMembers(db,wk) {
+  const weeks = [-21,-14,-7].map(d=>db.activity[addDays(wk,d)] || {});
+  return db.members.filter(needsActivity).map(m=>({m,values:weeks.map(w=>w[m.id])}))
+    .filter(({values:v})=>v.every(Number.isFinite) && v[0]>v[1] && v[1]>v[2])
+    .sort((a,b)=>(b.values[0]-b.values[2])-(a.values[0]-a.values[2]));
+}
+function Comparison({openMember}) {
+  const {db} = useApp();
+  const wk = currentWeekKey();
+  const weeks = useMemo(()=>Array.from({length:9},(_,i)=>weekStats(db,addDays(wk,(i-8)*7))),[db.activity,db.members,wk]);
+  const [index,select] = useState(8);
+  const row=weeks[index],prev=weeks[index-1];
+  const delta=row.avg===null || prev.avg===null ? null : row.avg-prev.avg;
+  const max=Math.max(1,...weeks.slice(1).map(w=>w.avg||0));
+  const falling=useMemo(()=>decliningMembers(db,wk),[db.activity,db.members,wk]);
+  return h(React.Fragment,null,
+    h("section",{className:"card comparison"},
+      h("h2",{className:"h-sec"},"متوسط نقاط النشاط"),
+      h("div",{className:"trend-head","aria-live":"polite"},
+        h("b",null,row.avg===null ? "—" : nf(row.avg)),
+        h("span",{className:delta<0?"t-danger":delta>0?"t-ok":"sub"},delta===null ? "لا توجد مقارنة" :
+          (delta>0?"↑ ":delta<0?"↓ ":"")+nf(Math.abs(delta))+" عن الأسبوع السابق")),
+      h("p",{className:"sub"},fmtFull(row.wk)," · ",row.count," عضو مسجّل",index===8?" · أسبوع جارٍ":""),
+      h("div",{className:"trend-bars",dir:"ltr"},weeks.slice(1).map((w,i)=>
+        h("button",{type:"button",key:w.wk,"aria-pressed":index===i+1,onClick:()=>select(i+1),
+          "aria-label":fmtFull(w.wk)+" · "+(w.avg===null?"غير مسجل":nf(w.avg))},
+          h("i",{style:{height:w.avg===null?"0":Math.max(2,100*w.avg/max)+"%"}}),
+          h("small",null,w.wk.slice(8)+"/"+w.wk.slice(5,7))))),
+      h("small",{className:"sub"},"اختر أسبوعاً للمقارنة. لا تُحتسب النقاط غير المسجّلة.")),
+    h("section",{className:"card"},h("h2",{className:"h-sec"},"تراجع النشاط"),
+      h("p",{className:"sub"},"انخفاض متتالٍ في آخر 3 أسابيع مكتملة، باستثناء الإجازات والحسابات الوهمية."),
+      falling.length===0 ? h("p",null,"لا توجد حالات مطابقة") :
+      falling.map(({m,values})=>h("button",{key:m.id,className:"pick-item",type:"button",onClick:()=>openMember(m.id)},
+        h("bdi",{className:"flex-fill"},m.name),h("span",{className:"trend-values",dir:"ltr"},values.map(nf).join(" → ")),h(Icon,{n:"ChevronLeft",size:16})))));
+}
+function sameData(a,b) {
+  if (a===b) return true;
+  if (!a || !b || typeof a!=="object" || typeof b!=="object" || Array.isArray(a)!==Array.isArray(b)) return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k) && sameData(a[k],b[k]));
+}
+function undoPatch(latest,action,me) {
+  if (action.owner!==me.id || !Object.keys(action.after).every(k=>sameData(latest[k],action.after[k]))) return null;
+  const entry={id:uid(),ts:Date.now(),by:me.name,role:me.role,text:"تراجع عن "+action.label};
+  return {...action.before,audit:[entry,...(latest.audit || [])].slice(0,300)};
+}
+function useUndo(me,notify,setToast) {
+  const [action,setAction]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const active=useRef(null);
+  useEffect(()=>{
+    active.current=me?.id;
+    setAction(null);
+    return ()=>{active.current=null;};
+  },[me?.id]);
+  useEffect(()=>{
+    if(!action) return;
+    setToast(current=>current?.kind==="ok" ? null : current);
+    const timer=setTimeout(()=>setAction(null),Math.max(0,action.until-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[action,setToast]);
+  const offerUndo=(prev,patch,label)=>{
+    if(!me || active.current!==me.id) return;
+    const before={},after={};
+    for(const key of Object.keys(patch)) {
+      if(key==="audit") continue;
+      before[key]=prev[key];
+      after[key]=patch[key];
+    }
+    if(Object.keys(after).length) setAction({before,after,label,owner:me.id,until:Date.now()+10000});
+  };
+  const undo=async()=>{
+    if(!action || busy || Date.now()>=action.until) return;
+    setBusy(true);
+    try {
+      const ok=await window.FB.restoreChange(latest=>undoPatch(latest,action,me));
+      if(active.current!==me.id) return;
+      setAction(current=>current===action ? null : current);
+      if(ok) notify("تم التراجع");
+      else notify("تغيّرت البيانات، تعذّر التراجع دون فقدان تعديل آخر","warn");
+    } catch(e) { if(active.current===me.id) notify(window.FB.errMsg(e),"warn"); }
+    finally { setBusy(false); }
+  };
+  const undoBar=action && action.owner===me?.id && h("div",{key:action.until,className:"undo-bar",title:action.label},
+    h("span",{role:"status"},action.label),h(Btn,{icon:"RotateCcw",disabled:busy,onClick:undo},busy?"جارٍ التراجع":"تراجع"),
+    h("button",{type:"button",className:"icon-btn","aria-label":"إغلاق",onClick:()=>setAction(null)},h(Icon,{n:"X",size:16})));
+  return {offerUndo,undoBar};
+}
+function backupPayload(db) {
+  const data={app:"soa-tribe",version:1,exportedAt:new Date().toISOString()};
+  for(const key of DATA_KEYS) data[key]=db[key];
+  return data;
+}
+// One local snapshot per leader and Casablanca week. Keep the first confirmed state.
+function weeklyArchive(owner,week,db) {
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("soa-weekly-v1",1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("snapshots");
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const archive=req.result;
+      const tx=archive.transaction("snapshots","readwrite");
+      const store=tx.objectStore("snapshots");
+      const read=store.getAllKeys(IDBKeyRange.bound([owner,""],[owner,"9999-12-31"]));
+      let list;
+      read.onsuccess=()=>{
+        list=read.result.map(key=>key[1]);
+        if(!list.includes(week)){
+          const data=backupPayload(db);
+          data.rotation={...data.rotation};
+          delete data.rotation.share;
+          delete data.rotation.pins;
+          store.add(data,[owner,week]);
+          list.push(week);
+        }
+        list.sort().reverse();
+        for(const old of list.splice(8)) store.delete([owner,old]);
+      };
+      tx.oncomplete=()=>{archive.close();resolve(list);};
+      tx.onabort=()=>{archive.close();reject(tx.error);};
+    };
+  });
+}
+function readWeeklyBackup(owner,week) {
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("soa-weekly-v1",1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("snapshots");
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const archive=req.result;
+      if(!archive.objectStoreNames.contains("snapshots")){archive.close();reject();return;}
+      const read=archive.transaction("snapshots").objectStore("snapshots").get([owner,week]);
+      read.onsuccess=()=>read.result ? resolve(read.result) : reject();
+      read.onerror=()=>reject(read.error);
+      archive.close();
+    };
+  });
+}
+function useWeeklyArchive(me,confirmed,dbRef) {
+  const [info,setInfo]=useState(null);
+  const owner=me?.role==="leader" ? me.id : null;
+  const week=currentWeekKey();
+  useEffect(()=>{
+    if(!owner || !confirmed) return;
+    let live=true;
+    weeklyArchive(owner,week,dbRef.current).then(list=>{
+      if(live) setInfo({owner,list});
+    }).catch(()=>{if(live) setInfo({owner,error:true});});
+    return ()=>{live=false;};
+  },[owner,confirmed,week,dbRef]);
+  return owner && info?.owner===owner ? info : null;
+}
+function ArchivePanel({onRestore,download}) {
+  const {archive,me,notify}=useApp();
+  const [selected,setSelected]=useState("");
+  const week=archive?.list?.includes(selected) ? selected : archive?.list?.[0];
+  const load=async restore=>{
+    try {
+      const d=await readWeeklyBackup(me.id,week);
+      if(restore) onRestore({d,at:d.exportedAt,name:fmtFull(week),members:d.members.length});
+      else download(d,week);
+    } catch { notify("تعذّرت قراءة النسخة المحلية","warn"); }
+  };
+  return h("section",{className:"card archive-panel"},
+    h("h2",{className:"h-sec"},"النسخ الأسبوعية التلقائية"),
+    h("p",{className:"sub"},"أول مزامنة للرئيس كل أسبوع تحفظ نسخة على هذا المتصفح فقط. آخر 8 نسخ متاحة دون حسابات الدخول أو روابط المتابعة. مسح بيانات المتصفح يحذفها."),
+    !archive ? h("p",{className:"sub"},"بانتظار المزامنة") : archive.error ?
+      h("p",{className:"t-danger",role:"alert"},"تعذّر الحفظ المحلي. نزّل نسخة يدوية.") :
+      h(React.Fragment,null,h("select",{className:"input",value:week,"aria-label":"أسبوع النسخة",onChange:e=>setSelected(e.target.value)},
+        archive.list.map(k=>h("option",{value:k,key:k},fmtFull(k)))),
+      h("div",{className:"btn-pair"},
+        h(Btn,{icon:"Download",onClick:()=>load(false)},"تنزيل"),
+        h(Btn,{icon:"RotateCcw",onClick:()=>load(true)},"مراجعة الاسترجاع"))));
+}
+
 function MemberSheet({ id, onClose }) {
   const { db, me, mutate, notify } = useApp();
   const [trail, setTrail] = useState([]);
@@ -924,7 +1190,7 @@ function MemberSheet({ id, onClose }) {
       React.createElement(MemberStealing, { member: m, back }));
   }
   const resetMemberSteal = () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       Object.keys(n.stealing).forEach((k) => { delete n.stealing[k][m.id]; if (!Object.keys(n.stealing[k]).length) delete n.stealing[k]; });
     }, `تصفير سرقات ${m.name} (كان ${steal})`);
     notify(`صُفّرت سرقات ${m.name}`);
@@ -998,12 +1264,13 @@ function MemberSheet({ id, onClose }) {
     setMode("view");
   };
   const togglePresent = () => {
-    mutate((n) => {
+    const update=present ? mutate.undoable : mutate;
+    update((n) => {
       const a = n.attendance[t] || {};
       if (a[m.id]) delete a[m.id];
       else a[m.id] = { in: Date.now(), out: null };
       n.attendance[t] = a;
-    });
+    },present ? "إلغاء حضور "+m.name : null);
     notify(present ? "أُلغي حضور اليوم" : `سُجّل حضور ${m.name}`);
   };
   const owner = originalAccount(db.members, m);
@@ -1024,7 +1291,7 @@ function MemberSheet({ id, onClose }) {
     return h(Sheet, {title:"اختيار الحساب الأصلي", onClose:()=>setMode("view")},
       h(OwnerPicker, {member:m, members:db.members, save:account=>setFake(true, account)}));
   const remove = () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       removeFromRoster(n, m.id);
     }, `حذف سجل العضو ${m.name} (خطأ إدخال)`);
     notify("حُذف سجل العضو");
@@ -1032,7 +1299,7 @@ function MemberSheet({ id, onClose }) {
   };
   const kick = () => {
     const r = kickReason.trim() || "غير محدد";
-    mutate((n) => {
+    mutate.undoable((n) => {
       removeFromRoster(n, m.id);
       n.kicks.unshift({ id: uid(), name: m.name, weid: m.weid, reason: r, date: todayKey(), by: me.name });
     }, `طرد العضو ${m.name} (${r})`);
@@ -1061,6 +1328,7 @@ function MemberSheet({ id, onClose }) {
       h(Btn, {kind:"danger", icon:"UserX", disabled:!validId(m.weid), onClick:kick}, "تأكيد الطرد")));
   const stat = (icon, label, value) => h("div", null,
     h(Icon, { n: icon, size: 18 }), h("strong", null, value), h("small", null, label));
+  if(mode==="timeline") return h(Sheet,{title:"سجل العضو",onClose:()=>setMode("view")},h(MemberTimeline,{member:m}));
   const canReset = can.steal(me) && steal > 0;
   if (mode === "manage") return h(Sheet, { title:"التصفير والحذف", onClose:()=>setMode("view") },
     h("strong", null, m.name, " · ", m.weid),
@@ -1092,6 +1360,7 @@ function MemberSheet({ id, onClose }) {
           h(Icon, {n:"ChevronLeft", size:18}))),
       m.fake && !owner && h("span", {className:"sub"}, "لم يُحدّد بعد"),
       m.fake && canEdit && !isL && h(Btn, {icon:"Search", onClick:()=>setMode("owner")}, owner ? "تغيير الحساب الأصلي" : "اختيار الحساب الأصلي")),
+    h(Btn,{className:"timeline-trigger",icon:"ScrollText",onClick:()=>setMode("timeline")},"سجل العضو"),
     h("div", { className: "profile-stats" },
       stat("Activity", "نشاط الأسبوع", pts === undefined ? "—" : nf(pts)),
       stat("Gem", `غاتشا (/${GACHA_TARGET})`, `${gachaCount(db, wk, m.id)}/${GACHA_TARGET}`),
@@ -1139,7 +1408,6 @@ function MemberCard({ row, low, onOpen, podium }) {
 
 function Home({ openMember, go, view }) {
   const { db, me, mutate, notify } = useApp();
-  const t = todayKey();
   const [wk, setWeek] = useState(() => currentWeekKey());
   const [q, setQ] = useState(view.current.q || "");
   const [f, setF] = useState(view.current.filter || "all");
@@ -1155,10 +1423,15 @@ function Home({ openMember, go, view }) {
     });
     return c;
   }, [db.warnings]);
-  const rows = db.members.map((m) => {
-    const p = db.activity[wk] ? db.activity[wk][m.id] : void 0;
-    return { m, owner: originalAccount(db.members, m), pts: p === void 0 ? null : p, steal: stealLife(db, m.id), warns: warnCount[m.id] || 0 };
-  }).sort((x, y) => rankIdx(x.m.rank) - rankIdx(y.m.rank));
+  const rows = useMemo(()=>{
+    const members=new Map(db.members.map(m=>[m.id,m]));
+    const totals=stealTotals(db.stealing);
+    return db.members.map(m=>{
+      const owner=m.fake && members.get(m.ownerId);
+      return {m,owner:owner && !owner.fake ? owner : null,pts:db.activity[wk]?.[m.id] ?? null,
+        steal:totals.get(m.id)||0,warns:warnCount[m.id]||0};
+    }).sort((x,y)=>rankIdx(x.m.rank)-rankIdx(y.m.rank));
+  },[db.members,db.activity,db.stealing,wk,warnCount]);
   const rankSort = (x, y) => rankIdx(x.m.rank) - rankIdx(y.m.rank);
   const actSort = (dir) => (x, y) => {
     if (x.pts === null && y.pts === null) return rankSort(x, y);
@@ -1180,7 +1453,7 @@ function Home({ openMember, go, view }) {
   const stealToday = sumMembers(db, db.stealing[STEAL_W + wk]);
   const chestsWeek = db.chests.filter((c) => chestWeek(c) === wk).length;
   const clearDemo = () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       n.demo = false;
       n.members = n.members.filter((x) => x.leader);
       n.activity = {};
@@ -1267,8 +1540,9 @@ function Stealing() {
   const cnt = (id) => parseInt(dr.val(id), 10) || 0;
   const total = members.reduce((s, m) => s + cnt(m.id), 0);
   const storedWeek = (id) => parseInt((db.stealing[key] || {})[id], 10) || 0;
-  const life = (id) => stealLife(db, id) - storedWeek(id) + cnt(id);
-  const allTotal = stealAll(db) - members.reduce((s, m) => s + storedWeek(m.id), 0) + total;
+  const totals=useMemo(()=>stealTotals(db.stealing),[db.stealing]);
+  const life = id => (totals.get(id)||0) - storedWeek(id) + cnt(id);
+  const allTotal = members.reduce((s,m)=>s+life(m.id),0);
   const holders = members.filter((m) => life(m.id) > 0).length;
   const shown = members.filter((m) => matchQ(m, q));
   const inWeek = (k) => k === key || !k.startsWith(STEAL_W) && weekStart(k) === wk;
@@ -1284,26 +1558,26 @@ function Stealing() {
   };
   const resetWeek = () => {
     const was = Object.keys(db.stealing).filter(inWeek).reduce((s, k) => s + sumObj(db.stealing[k]), 0);
-    mutate((n) => {
+    mutate.undoable((n) => {
       Object.keys(n.stealing).filter(inWeek).forEach((k) => { delete n.stealing[k]; });
     }, `تصفير سرقات أسبوع ${fmtShort(wk)} (كان ${was})`);
     dr.reset();
     notify("صُفّرت سرقات هذا الأسبوع");
   };
-  const periods = Object.keys(db.stealing).map((k) => {
+  const periods = useMemo(()=>Object.keys(db.stealing).map((k) => {
     const legacy = !k.startsWith(STEAL_W), d = legacy ? k : k.slice(2);
     return { k, d, legacy, total: sumMembers(db, db.stealing[k]), label: legacy ? `بيانات قديمة · ${fmtShort(k)}` : `أسبوع ${fmtShort(d)}` };
-  }).filter((x) => x.total > 0).sort((x, y) => y.d.localeCompare(x.d));
+  }).filter((x) => x.total > 0).sort((x, y) => y.d.localeCompare(x.d)),[db.stealing,members]);
   const resetPeriod = (p) => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       delete n.stealing[p.k];
     }, `تصفير سرقات ${p.label} (كان ${p.total})`);
     drafts.current.delete("stealing:" + p.k);
     notify("صُفّرت هذه الفترة");
   };
   const resetAll = () => {
-    const was = stealAll(db);
-    mutate((n) => {
+    const was = members.reduce((s,m)=>s+(totals.get(m.id)||0),0);
+    mutate.undoable((n) => {
       n.stealing = {};
     }, `تصفير كل السرقات للجميع (كان ${was})`);
     for (const k of drafts.current.keys()) {
@@ -1318,7 +1592,7 @@ function Stealing() {
       h(Btn, { className: "btn-sm", icon: "Share2", onClick: () => window.open("https://wa.me/?text=" + encodeURIComponent(stealSummaryText()), "_blank", "noopener") }, "واتساب"))),
     !edit ? h("div", { className: "note" }, h(Icon, { n: "Lock", size: 18 }), "العرض فقط. يلزم إذن السرقات لتعديل الأعداد.") : null, edit ? h(OptionsPopup, { title:"خيارات التصفير", icon:"RotateCcw" }, close => h(React.Fragment, null,
       h(ConfirmBtn, { icon:"RotateCcw", label:"تصفير هذا الأسبوع", onConfirm:()=>{resetWeek(); close();} }),
-      h(ConfirmBtn, { icon:"RotateCcw", label:"تصفير الكل", onConfirm:()=>{resetAll(); close();} }))) : null, h("div", { className: "sticky-bar" }, h(SearchBox, { id: "steal-search", value: q, onChange: setQ })), members.length === 0 ? h(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) : h("div", { className: "card card-flush divide" }, shown.map((m) => h("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, m.name), h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? h("div", { className: "gacha-ctrl" }, h("div", { className: "stepper" }, h("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => { haptic(10); dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))); } }, h(Icon, { n: "Minus", size: 18 })), h("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), h("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => { haptic(12); dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))); } }, h(Icon, { n: "Plus", size: 18 }))), h("button", { type: "button", className: "gacha-fill", disabled: cnt(m.id) >= 999, "aria-label": `زيادة 2 لـ ${m.name}`, onClick: () => { haptic(16); dr.set(m.id, String(Math.min(999, cnt(m.id) + 2))); } }, "+2")) : h("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? h(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, h("div", { className: "form" }, h("div", { className: "note" }, h(Icon, { n: "Info", size: 20 }), h("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? h("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : h("div", { className: "card card-flush divide" }, periods.map((p) => h("div", { key: p.k, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, p.label), p.legacy ? h("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), h("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), h("div", { className: "row", style: { justifyContent: "space-between" } }, h("span", { className: "sub" }, "المجموع الكلي"), h("strong", { className: "mono" }, nf(stealAll(db)))))) : null);
+      h(ConfirmBtn, { icon:"RotateCcw", label:"تصفير الكل", onConfirm:()=>{resetAll(); close();} }))) : null, h("div", { className: "sticky-bar" }, h(SearchBox, { id: "steal-search", value: q, onChange: setQ })), members.length === 0 ? h(Empty, { icon: "Swords", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : !shown.length ? h(Empty, { icon: "Search", title: "لا نتائج مطابقة" }) : h("div", { className: "card card-flush divide" }, shown.map((m) => h("div", { key: m.id, className: "list-row" + (dr.dirty.includes(m.id) ? " dirty" : "") }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, m.name), h("div", { className: "lr-sub" }, m.rank, " · ", h("span", { className: "t-gold" }, "الكلي ", nf(life(m.id))))), edit ? h("div", { className: "gacha-ctrl" }, h("div", { className: "stepper" }, h("button", { type: "button", className: "step", disabled: !cnt(m.id), "aria-label": `إنقاص ${m.name}`, onClick: () => { haptic(10); dr.set(m.id, String(Math.max(0, cnt(m.id) - 1))); } }, h(Icon, { n: "Minus", size: 18 })), h("input", { id: `st-${m.id}`, inputMode: "numeric", "aria-label": `سرقات ${m.name}`, placeholder: "0", onFocus: e => e.target.select(), value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 3)) }), h("button", { type: "button", className: "step plus", disabled: cnt(m.id) >= 999, "aria-label": `زيادة ${m.name}`, onClick: () => { haptic(12); dr.set(m.id, String(Math.min(999, cnt(m.id) + 1))); } }, h(Icon, { n: "Plus", size: 18 }))), h("button", { type: "button", className: "gacha-fill", disabled: cnt(m.id) >= 999, "aria-label": `زيادة 2 لـ ${m.name}`, onClick: () => { haptic(16); dr.set(m.id, String(Math.min(999, cnt(m.id) + 2))); } }, "+2")) : h("strong", { className: "mono t-gold", style: { fontSize: 18 } }, cnt(m.id))))), h(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" }), detail ? h(Sheet, { title: "من أين المجموع الكلي؟", onClose: () => setDetail(false) }, h("div", { className: "form" }, h("div", { className: "note" }, h(Icon, { n: "Info", size: 20 }), h("div", null, "المجموع الكلي = مجموع كل الأسابيع والبيانات القديمة لأعضاء القائمة الحاليين. صفّر أي فترة من هنا.")), periods.length === 0 ? h("div", { className: "sub" }, "لا توجد سرقات مسجّلة. المجموع الكلي صفر.") : h("div", { className: "card card-flush divide" }, periods.map((p) => h("div", { key: p.k, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name" }, p.label), p.legacy ? h("div", { className: "lr-sub" }, "إدخال قديم باليوم (لا يظهر في خانات الأسبوع)") : null), h("strong", { className: "mono t-gold", style: { marginInlineEnd: 8 } }, nf(p.total)), edit ? h(ConfirmBtn, { className: "btn-sm", icon: "RotateCcw", label: "تصفير", onConfirm: () => resetPeriod(p) }) : null))), h("div", { className: "row", style: { justifyContent: "space-between" } }, h("span", { className: "sub" }, "المجموع الكلي"), h("strong", { className: "mono" }, nf(members.reduce((sum,m)=>sum+(totals.get(m.id)||0),0)))))) : null);
 }
 // Free opt-in turn schedule. Only the initial order is shuffled.
 const ROTATION_TARGET = 1500;
@@ -1480,7 +1754,7 @@ function MemberPicker({ members, value, onChange, disabled, id, title }) {
 }
 
 function RotationPanel() {
-  const { db, me, notify } = useApp();
+  const { db, me, notify, offerUndo } = useApp();
   const [picked, setPicked] = useState([]);
   const [pins, setPins] = useState([]);
   const [secret, setSecret] = useState(null);
@@ -1551,9 +1825,18 @@ function RotationPanel() {
     const id = uid();
     setBusy(true);
     try {
-      const ok = await window.FB.changeRotation(snapshot => rotationChange(snapshot, me,
-        reset ? resetRotation(snapshot, r, id) : appendTurn(snapshot, r.id, member.id, currentWeekKey()),
-        reset ? "إلغاء ترتيب الدورة والعودة إلى التسجيل" : "إضافة في آخر الصف · " + member.name + " · " + member.weid));
+      let recovery;
+      const ok = await window.FB.changeRotation(snapshot => {
+        const next=reset ? resetRotation(snapshot,r,id) : appendTurn(snapshot,r.id,member.id,currentWeekKey());
+        if (reset && next) {
+          const rotation={...snapshot.rotation};
+          delete rotation.share;
+          delete rotation.pins;
+          recovery=[{rotation},{rotation:next}];
+        }
+        return rotationChange(snapshot,me,next,reset ? "إلغاء ترتيب الدورة والعودة إلى التسجيل" : "إضافة في آخر الصف · "+member.name+" · "+member.weid);
+      });
+      if(ok && recovery) offerUndo(...recovery,"تصفير الأدوار دون إعادة الرابط");
       if (!ok) return notify("تغيّر الترتيب، راجع القائمة وحاول مجدداً", "warn");
       setCandidate("");
       setQuery("");
@@ -1735,7 +2018,7 @@ function GachaPanel() {
   };
   const resetWeek = () => {
     const was = Object.values(savedWeek).reduce((a, v) => a + (parseInt(v, 10) || 0), 0);
-    mutate((n) => {
+    mutate.undoable((n) => {
       if (n.gacha) delete n.gacha[wk];
     }, `تصفير بطاقات غاتشا أسبوع ${fmtShort(wk)} (كان ${was})`);
     drafts.current.delete("gacha:" + wk);
@@ -1892,7 +2175,7 @@ function ChestRecords() {
   };
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(WeekNav, { wk, setWk }), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "h-sec", style: { marginBottom: 8 } }, wk === cw ? "صناديق هذا الأسبوع" : "صناديق الأسبوع المحدد"), /* @__PURE__ */ React.createElement("div", { className: "account-grid account-grid-3" }, Object.entries(TIERS).map(([k, v]) => /* @__PURE__ */ React.createElement("div", { key: k, className: `tier tier-${k} ${k === "rare" ? "rare" : ""}` }, /* @__PURE__ */ React.createElement(Icon, { n: v.icon, size: 22 }), /* @__PURE__ */ React.createElement("strong", null, weekCounts[k]), /* @__PURE__ */ React.createElement("small", null, v.label))))), edit ? /* @__PURE__ */ React.createElement("div", { className: "card form" }, /* @__PURE__ */ React.createElement("h2", { className: "h-sec" }, "تسليم صندوق"), /* @__PURE__ */ React.createElement("div", { className: "type-pick", role: "group", "aria-label": "نوع الصندوق" }, Object.entries(TIERS).map(([k, v]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `tier-${k} ${type === k ? "on" : ""}`, onClick: () => setType(k) }, /* @__PURE__ */ React.createElement(Icon, { n: v.icon, size: 22 }), /* @__PURE__ */ React.createElement("span", { style: { color: "var(--text)" } }, v.label), /* @__PURE__ */ React.createElement("small", null, v.sub)))), type === "rare" && gachaEligible.length ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginBottom: 6 } }, `المؤهلون بـ ${GACHA_TARGET}+ كارت غاتشا هذا الأسبوع (اضغط للاختيار)`), /* @__PURE__ */ React.createElement("div", { className: "sugg" }, gachaEligible.map((x) => /* @__PURE__ */ React.createElement("button", { type: "button", key: x.m.id, className: mids.includes(x.m.id) ? "on" : "", onClick: () => toggleM(x.m.id) }, /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 600 } }, x.m.name), /* @__PURE__ */ React.createElement("small", { className: "mono" }, `${x.c}/${GACHA_TARGET}`))))) : null, type !== "normal" && top.length ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "sub", style: { marginBottom: 6 } }, "الأعلى نشاطاً هذا الأسبوع (اضغط للاختيار)"), /* @__PURE__ */ React.createElement("div", { className: "sugg" }, top.map((x) => /* @__PURE__ */ React.createElement("button", { type: "button", key: x.m.id, className: mids.includes(x.m.id) ? "on" : "", onClick: () => toggleM(x.m.id) }, /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 600 } }, x.m.name), /* @__PURE__ */ React.createElement("small", { className: "mono" }, nf(x.p), " نقطة"))))) : null, /* @__PURE__ */ React.createElement(Field, { label: "المستلمون (يمكن اختيار أكثر من شخص)" }, h("div", { className: "chest-picker" },
     h(MemberPicker, { id:"chest-member-search", title:"إضافة مستلم", members:sorted.filter(m=>!mids.includes(m.id)),
-      onChange:id=>setMids(p=>p.includes(id) ? p : [...p,id]) }))), mids.length ? /* @__PURE__ */ React.createElement("div", { className: "sugg" }, mids.map((id) => { const m = db.members.find((x) => x.id === id); return m ? /* @__PURE__ */ React.createElement("button", { type: "button", key: id, className: "on", onClick: () => toggleM(id), "aria-label": `إزالة ${m.name}` }, /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 600 } }, m.name), /* @__PURE__ */ React.createElement("small", null, "إزالة ×")) : null; })) : null, /* @__PURE__ */ React.createElement(Field, { label: "سبب الاستحقاق (اختياري)" }, /* @__PURE__ */ React.createElement("input", { id: "chest-note", className: "input", value: note, onChange: (e) => setNote(e.target.value), placeholder: type === "normal" ? "مثال: فائز لعبة الأسرار" : "مثال: أعلى نشاط ودعم" })), /* @__PURE__ */ React.createElement(Field, { label: "التاريخ" }, /* @__PURE__ */ React.createElement("input", { id: "chest-date", type: "date", className: "input", value: date, max: t, onChange: (e) => setDate(e.target.value) })), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Gift", className: "btn-block", disabled: !mids.length || !date, onClick: give }, mids.length > 1 ? `تسليم الصندوق (${mids.length} أشخاص)` : "تسليم الصندوق")) : /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Lock", size: 18 }), "العرض فقط. يوزّع نائب الصناديق والرئيس الصناديق."), /* @__PURE__ */ React.createElement("div", { className: "row", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("h2", { className: "h-sec" }, "الصناديق المسلّمة"), /* @__PURE__ */ React.createElement("span", { className: "sub" }, list.length, " صندوق")), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "عرض الصناديق" }, [["week", "هذا الأسبوع"], ["all", "كل الأسابيع · سجل الفائزين"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${view === k ? "on" : ""}`, onClick: () => setView(k) }, l))), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "تصفية الصناديق" }, [["all", "الكل"], ["normal", "عادي"], ["advanced", "متقدم"], ["rare", "نادر"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${flt === k ? "on" : ""}`, onClick: () => setFlt(k) }, l))), edit && view === "week" && weekChests.length ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCcw", label: "نقل كل صناديق هذا الأسبوع إلى الأسبوع السابق", onConfirm: moveAllPrev }) : null, groups.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Gift", title: "لا توجد صناديق", text: view === "all" ? "ستظهر الصناديق المسلّمة هنا." : wk === cw ? "لم يُسلَّم أي صندوق هذا الأسبوع بعد." : "لا توجد صناديق مسلّمة في هذا الأسبوع." }) : groups.map((g) => /* @__PURE__ */ React.createElement("div", { key: g.w }, view === "all" ? /* @__PURE__ */ React.createElement("div", { className: "week-h" }, "أسبوع ", fmtShort(g.w), " – ", fmtShort(addDays(g.w, 7))) : null, /* @__PURE__ */ React.createElement("div", { className: "chest-grid" }, g.items.map(chestCard)))), openC ? /* @__PURE__ */ React.createElement(Sheet, { title: `صندوق ${TIERS[openC.type].label}`, onClose: () => setOpen(null) }, /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: `chest-hero tier-${openC.type}` }, /* @__PURE__ */ React.createElement(Icon, { n: TIERS[openC.type].icon, size: 34 }), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, TIERS[openC.type].label), /* @__PURE__ */ React.createElement("small", null, fmtShort(openC.date), " · أسبوع ", fmtShort(chestWeek(openC)), openC.note ? ` · ${openC.note}` : ""))), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "الفائزون (مرتّبون حسب نشاطهم في ذلك الأسبوع)"), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, winnersOf(openC).map((w, i) => /* @__PURE__ */ React.createElement("div", { key: w.id, className: "list-row" }, /* @__PURE__ */ React.createElement("span", { className: "win-n" }, i + 1), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, w.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, w.rank || "—")), /* @__PURE__ */ React.createElement("strong", { className: "mono t-gold" }, w.p === null ? "—" : nf(w.p), w.p === null ? "" : " نقطة")))), edit ? /* @__PURE__ */ React.createElement("div", { className: "row", style: { gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCcw", label: "نقل للأسبوع السابق", onConfirm: () => moveChest(openC, -1) }), addDays(chestWeek(openC), 7) <= cw ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCw", label: "نقل للأسبوع التالي", onConfirm: () => moveChest(openC, 1) }) : null) : null, can.leader(me) ? /* @__PURE__ */ React.createElement(DeleteBtn, { label: "حذف الصندوق", onDelete: () => { mutate((n) => { n.chests = n.chests.filter((x) => x.id !== openC.id); }, `حذف سجل صندوق ${openC.memberName}`); notify("حُذف الصندوق"); setOpen(null); } }) : null)) : null);
+      onChange:id=>setMids(p=>p.includes(id) ? p : [...p,id]) }))), mids.length ? /* @__PURE__ */ React.createElement("div", { className: "sugg" }, mids.map((id) => { const m = db.members.find((x) => x.id === id); return m ? /* @__PURE__ */ React.createElement("button", { type: "button", key: id, className: "on", onClick: () => toggleM(id), "aria-label": `إزالة ${m.name}` }, /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 600 } }, m.name), /* @__PURE__ */ React.createElement("small", null, "إزالة ×")) : null; })) : null, /* @__PURE__ */ React.createElement(Field, { label: "سبب الاستحقاق (اختياري)" }, /* @__PURE__ */ React.createElement("input", { id: "chest-note", className: "input", value: note, onChange: (e) => setNote(e.target.value), placeholder: type === "normal" ? "مثال: فائز لعبة الأسرار" : "مثال: أعلى نشاط ودعم" })), /* @__PURE__ */ React.createElement(Field, { label: "التاريخ" }, /* @__PURE__ */ React.createElement("input", { id: "chest-date", type: "date", className: "input", value: date, max: t, onChange: (e) => setDate(e.target.value) })), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", icon: "Gift", className: "btn-block", disabled: !mids.length || !date, onClick: give }, mids.length > 1 ? `تسليم الصندوق (${mids.length} أشخاص)` : "تسليم الصندوق")) : /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Lock", size: 18 }), "العرض فقط. يوزّع نائب الصناديق والرئيس الصناديق."), /* @__PURE__ */ React.createElement("div", { className: "row", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("h2", { className: "h-sec" }, "الصناديق المسلّمة"), /* @__PURE__ */ React.createElement("span", { className: "sub" }, list.length, " صندوق")), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "عرض الصناديق" }, [["week", "هذا الأسبوع"], ["all", "كل الأسابيع · سجل الفائزين"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${view === k ? "on" : ""}`, onClick: () => setView(k) }, l))), /* @__PURE__ */ React.createElement("div", { className: "chips", role: "group", "aria-label": "تصفية الصناديق" }, [["all", "الكل"], ["normal", "عادي"], ["advanced", "متقدم"], ["rare", "نادر"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: k, className: `chip ${flt === k ? "on" : ""}`, onClick: () => setFlt(k) }, l))), edit && view === "week" && weekChests.length ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCcw", label: "نقل كل صناديق هذا الأسبوع إلى الأسبوع السابق", onConfirm: moveAllPrev }) : null, groups.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Gift", title: "لا توجد صناديق", text: view === "all" ? "ستظهر الصناديق المسلّمة هنا." : wk === cw ? "لم يُسلَّم أي صندوق هذا الأسبوع بعد." : "لا توجد صناديق مسلّمة في هذا الأسبوع." }) : groups.map((g) => /* @__PURE__ */ React.createElement("div", { key: g.w }, view === "all" ? /* @__PURE__ */ React.createElement("div", { className: "week-h" }, "أسبوع ", fmtShort(g.w), " – ", fmtShort(addDays(g.w, 7))) : null, /* @__PURE__ */ React.createElement("div", { className: "chest-grid" }, g.items.map(chestCard)))), openC ? /* @__PURE__ */ React.createElement(Sheet, { title: `صندوق ${TIERS[openC.type].label}`, onClose: () => setOpen(null) }, /* @__PURE__ */ React.createElement("div", { className: "form" }, /* @__PURE__ */ React.createElement("div", { className: `chest-hero tier-${openC.type}` }, /* @__PURE__ */ React.createElement(Icon, { n: TIERS[openC.type].icon, size: 34 }), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, TIERS[openC.type].label), /* @__PURE__ */ React.createElement("small", null, fmtShort(openC.date), " · أسبوع ", fmtShort(chestWeek(openC)), openC.note ? ` · ${openC.note}` : ""))), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "الفائزون (مرتّبون حسب نشاطهم في ذلك الأسبوع)"), /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, winnersOf(openC).map((w, i) => /* @__PURE__ */ React.createElement("div", { key: w.id, className: "list-row" }, /* @__PURE__ */ React.createElement("span", { className: "win-n" }, i + 1), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, w.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, w.rank || "—")), /* @__PURE__ */ React.createElement("strong", { className: "mono t-gold" }, w.p === null ? "—" : nf(w.p), w.p === null ? "" : " نقطة")))), edit ? /* @__PURE__ */ React.createElement("div", { className: "row", style: { gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCcw", label: "نقل للأسبوع السابق", onConfirm: () => moveChest(openC, -1) }), addDays(chestWeek(openC), 7) <= cw ? /* @__PURE__ */ React.createElement(ConfirmBtn, { className: "btn-sm", kind: "plain", icon: "RotateCw", label: "نقل للأسبوع التالي", onConfirm: () => moveChest(openC, 1) }) : null) : null, can.leader(me) ? /* @__PURE__ */ React.createElement(DeleteBtn, { label: "حذف الصندوق", onDelete: () => { mutate.undoable((n) => { n.chests = n.chests.filter((x) => x.id !== openC.id); }, `حذف سجل صندوق ${openC.memberName}`); notify("حُذف الصندوق"); setOpen(null); } }) : null)) : null);
 }
 function ActivityPage() {
   const { db, me, mutate, notify } = useApp();
@@ -1975,7 +2258,7 @@ function ActivityPage() {
     const isLow = lowActivity(m, p);
     return /* @__PURE__ */ React.createElement("div", { key: m.id, className: `list-row ${isLow ? "low" : ""}` }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, m.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, m.fake ? "حساب وهمي" : m.excused ? "إجازة" : isLow ? /* @__PURE__ */ React.createElement("span", { className: "t-danger" }, "ناقص ", nf(THRESHOLD - p), " عن الحد") : p === null ? "لم يُسجَّل" : /* @__PURE__ */ React.createElement("span", { className: "t-ok" }, "ضمن الحد"))), isLow ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : null, edit ? /* @__PURE__ */ React.createElement("input", { id: `ap-${m.id}`, className: "input num-input", inputMode: "numeric", "aria-label": `نقاط ${m.name}`, placeholder: "0", value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 5)) }) : /* @__PURE__ */ React.createElement("strong", { className: "mono", style: { fontSize: 17 } }, p === null ? "—" : nf(p)), h("button", { type: "button", className: "icon-btn bordered", "aria-label": `إنذار ${m.name}`, onClick: () => setWarnFor(m) }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldAlert", size: 18, className: isLow ? "t-danger" : "t-mute" })));
   })), /* @__PURE__ */ React.createElement(SaveBar, { count: dr.dirty.length, onSave: save, onCancel: dr.reset, label: "حفظ الأسبوع" })) : null, seg === "donations" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "strip", style: { gridTemplateColumns: "repeat(2,1fr)" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", null, members.filter((m) => donationDraft.val(m.id) !== "").length, "/", members.length), /* @__PURE__ */ React.createElement("small", null, "سُجّل تبرعهم")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("strong", { className: "t-gold" }, nf(members.reduce((sum, m) => sum + (parseInt(donationDraft.val(m.id), 10) || 0), 0))), /* @__PURE__ */ React.createElement("small", null, "مجموع التبرعات"))), !edit ? /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Lock", size: 18 }), "العرض فقط. يسجّل نائب النشاط والرئيس التبرعات.") : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "don-search", value: q, onChange: setQ }), members.filter((m) => matchQ(m, q)).length ? /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, members.filter((m) => matchQ(m, q)).map((m) => /* @__PURE__ */ React.createElement("div", { key: m.id, className: "list-row" }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, m.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, donationDraft.val(m.id) === "" ? "لم يُسجّل تبرع" : "تبرع هذا الأسبوع")), edit ? /* @__PURE__ */ React.createElement("input", { id: `dn-${m.id}`, className: "input num-input", inputMode: "numeric", "aria-label": `تبرع ${m.name}`, placeholder: "0", value: donationDraft.val(m.id), onChange: (e) => donationDraft.set(m.id, digitsOnly(e.target.value).slice(0, 8)) }) : /* @__PURE__ */ React.createElement("strong", { className: "mono" }, donationDraft.val(m.id) === "" ? "—" : nf(donationDraft.val(m.id)))))) : /* @__PURE__ */ React.createElement(Empty, { icon: "Gift", title: "لا يوجد أعضاء" }), edit ? /* @__PURE__ */ React.createElement(SaveBar, { count: donationDraft.dirty.length, onSave: saveDonations, onCancel: donationDraft.reset, label: "حفظ التبرعات" }) : null) : seg === "warns" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "row", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("h2", { className: "h-sec" }, warnAll ? "كل الإنذارات" : "إنذارات الأسبوع"), /* @__PURE__ */ React.createElement("span", { className: "sub" }, warnsSorted.length, " إنذار")), /* @__PURE__ */ React.createElement("div", { className: "chips" }, [[false, "هذا الأسبوع"], [true, "كل الأسابيع"]].map(([v, l]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: String(v), className: `chip ${warnAll === v ? "on" : ""}`, onClick: () => setWarnAll(v) }, l))), warnsSorted.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "ShieldAlert", title: "لا توجد إنذارات", text: "تصدر الإنذارات من بطاقة العضو أو من قائمة النقاط." }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, warnsSorted.map((w) => /* @__PURE__ */ React.createElement("div", { key: w.id, className: "list-row" }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldAlert", size: 22, className: "t-danger" }), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, w.memberName), /* @__PURE__ */ React.createElement("div", { className: "lr-sub", style: { whiteSpace: "normal" } }, w.reason, " · ", fmtShort(w.date), " · ", w.by)), can.leader(me) ? /* @__PURE__ */ React.createElement(DeleteBtn, { label: "حذف الإنذار", onDelete: () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       n.warnings = n.warnings.filter((x) => x.id !== w.id);
     }, `حذف إنذار ${w.memberName}`);
     notify("حُذف الإنذار");
@@ -2012,7 +2295,7 @@ function Attendance() {
     if (a[id]) a[id].out = Date.now();
     n.attendance[day] = a;
   });
-  const undo = (id) => mutate((n) => {
+  const undo = (id) => mutate.undoable((n) => {
     const a = n.attendance[day] || {};
     delete a[id];
     n.attendance[day] = a;
@@ -2028,7 +2311,7 @@ function Attendance() {
     notify("سُجّل حضور الجميع");
   };
   const clear = () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       n.attendance[day] = {};
     }, `مسح حضور يوم ${fmtShort(day)}`);
     notify("مُسح حضور اليوم");
@@ -2054,7 +2337,7 @@ function Events() {
     setF({ title: "", date: t, desc: "" });
   };
   const card = (e, isUp) => /* @__PURE__ */ React.createElement("div", { key: e.id, className: "list-row", style: { alignItems: "flex-start", opacity: isUp ? 1 : 0.7 } }, /* @__PURE__ */ React.createElement("div", { className: `date-block ${isUp ? "up" : ""}` }, /* @__PURE__ */ React.createElement("b", null, fmt(e.date, { day: "numeric" })), /* @__PURE__ */ React.createElement("small", null, fmt(e.date, { month: "short" }))), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name", style: { whiteSpace: "normal" } }, e.title), /* @__PURE__ */ React.createElement("div", { className: "lr-sub", style: { whiteSpace: "normal" } }, fmt(e.date, { weekday: "long" }), " · أضافها ", e.by), e.desc ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, marginTop: 4 } }, e.desc) : null), can.events(me) && (can.leader(me) || e.by === me.name) ? /* @__PURE__ */ React.createElement(DeleteBtn, { label: "حذف الفعالية", onDelete: () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       n.events = n.events.filter((x) => x.id !== e.id);
     }, `حذف فعالية: ${e.title}`);
     notify("حُذفت الفعالية");
@@ -2071,7 +2354,7 @@ function Kicks() {
   const inKick = idn && db.kicks.find((k) => norm(k.weid).toLowerCase() === idn);
   const inMem = idn && db.members.find((m) => norm(m.weid).toLowerCase() === idn);
   const save = () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       n.kicks.unshift({ id: uid(), name: f.name.trim(), weid: norm(f.weid), reason: f.reason.trim() || "غير محدد", date: todayKey(), by: me.name });
     }, `إضافة ${f.name.trim()} إلى قائمة الطرد`);
     notify("أُضيف إلى قائمة الطرد");
@@ -2083,7 +2366,7 @@ function Kicks() {
     return !s || k.name.toLowerCase().includes(s) || norm(k.weid).toLowerCase().includes(s);
   });
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement(Icon, { n: "Ban", size: 20, className: "t-danger" }), /* @__PURE__ */ React.createElement("div", null, "أي معرّف في هذه القائمة لا يمكن تسجيله عضواً جديداً.")), add ? /* @__PURE__ */ React.createElement(Btn, { kind: "danger", icon: "Plus", className: "btn-block", onClick: () => setOpen(true) }, "إضافة إلى قائمة الطرد") : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "kick-search", value: q, onChange: setQ }), list.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Ban", title: db.kicks.length ? "لا نتائج" : "القائمة فارغة", text: db.kicks.length ? "" : "لا يوجد أحد في قائمة الطرد حالياً." }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, list.map((k) => /* @__PURE__ */ React.createElement("div", { key: k.id, className: "list-row", style: { alignItems: "flex-start" } }, /* @__PURE__ */ React.createElement("div", { className: "avatar", style: { borderColor: "rgba(239,106,91,.5)", color: "var(--danger)" } }, initial(k.name)), /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, k.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, /* @__PURE__ */ React.createElement(IdText, { id: k.weid }), " · ", fmtShort(k.date)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13.5, marginTop: 2 } }, k.reason), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, "أضافه ", k.by)), (can.leader(me) || me.role === "activity") ? /* @__PURE__ */ React.createElement(ConfirmBtn, { label: "العفو وإرجاعه", icon: "RotateCcw", onConfirm: () => {
-    mutate((n) => {
+    mutate.undoable((n) => {
       n.kicks = n.kicks.filter((x) => x.id !== k.id);
       n.members.unshift({ id: uid(), name: k.name, weid: k.weid, rank: "عضو", joined: todayKey(), fake: false });
     }, `العفو عن ${k.name} وإرجاعه للقبيلة`);
@@ -2198,15 +2481,12 @@ function Backup() {
   const [pending, setPending] = useState(null);
   const [err, setErr] = useState("");
   const fileRef = useRef(null);
-  const exportNow = () => {
-    const out = { app: "soa-tribe", version: 1, exportedAt: (/* @__PURE__ */ new Date()).toISOString() };
-    DATA_KEYS.forEach((k) => {
-      out[k] = db[k];
-    });
+  const exportNow = () => download(backupPayload(db),todayKey());
+  const download = (out,date) => {
     const blob = new Blob([JSON.stringify(out)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `soa-backup-${todayKey()}.json`;
+    a.download = `soa-backup-${date}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -2277,6 +2557,7 @@ function Backup() {
     notify("تم تنزيل ملف CSV");
   };
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "note gold" }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldCheck", size: 20 }), /* @__PURE__ */ React.createElement("div", null, "\u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u062A\u062D\u0641\u0638 \u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0648\u0627\u0644\u0646\u0634\u0627\u0637 \u0648\u0627\u0644\u0633\u0631\u0642\u0627\u062A \u0648\u0627\u0644\u0635\u0646\u0627\u062F\u064A\u0642 \u0648\u0627\u0644\u0625\u0646\u0630\u0627\u0631\u0627\u062A \u0648\u0627\u0644\u0641\u0639\u0627\u0644\u064A\u0627\u062A \u0648\u0627\u0644\u062D\u0636\u0648\u0631 \u0648\u0627\u0644\u0637\u0631\u062F \u0648\u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A. \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0643\u0644\u0645\u0627\u062A \u0627\u0644\u0645\u0631\u0648\u0631 \u0644\u0627 \u062A\u062F\u062E\u0644 \u0641\u064A\u0647\u0627.")),
+    h(ArchivePanel,{onRestore:setPending,download}),
     h("div", { className: "card" },
       h("div", { className: "h-sec" }, "حجم قاعدة البيانات (Firestore)"),
       h("div", { className: "wp-meta", style: { marginBottom: 6 } },
@@ -2346,6 +2627,8 @@ function Alerts({ go }) {
   const gachaReady = db.members.filter((m) => gachaCount(db, wk, m.id) >= GACHA_TARGET).length;
   const soon = db.events.filter((e) => e.date === todayKey() || e.date === addDays(todayKey(), 1));
   const items = [];
+  const falling=useMemo(()=>decliningMembers(db,wk),[db.members,db.activity,wk]);
+  if(falling.length) items.push({icon:"Activity",tone:"bad",text:falling.length+" عضو تراجع نشاطهم خلال 3 أسابيع",to:"comparison"});
   if (gachaReady) items.push({ icon: "Gem", tone: "", text: `${gachaReady} عضو مؤهل للصندوق النادر (${GACHA_TARGET}+ غاتشا)`, to: "chests" });
   if (low) items.push({ icon: "AlertTriangle", tone: "bad", text: `${low} \u0639\u0636\u0648 \u062A\u062D\u062A ${THRESHOLD} \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639`, to: "activity" });
   if (missing > 0) items.push({ icon: "Activity", tone: "", text: `${missing} \u0639\u0636\u0648 \u0628\u062F\u0648\u0646 \u0646\u0634\u0627\u0637 \u0645\u0633\u062C\u0651\u0644 \u0647\u0630\u0627 \u0627\u0644\u0623\u0633\u0628\u0648\u0639`, to: "activity" });
@@ -2380,6 +2663,7 @@ function HallOfFame() {
 function More({ onSub, onLogout }) {
   const { db, me } = useApp();
   const items = [
+    { k:"comparison",icon:"Activity",title:"مقارنة الأسابيع",desc:"متوسط النشاط خلال 8 أسابيع والأعضاء المتراجعون",show:true },
     { k: "hof", icon: "Trophy", title: "لوحة الأبطال", desc: "أعلى 5 في النشاط والسرقات والصناديق النادرة", show: true },
     { k: "attend", icon: "CheckCircle2", title: "الحضور", desc: "تسجيل حضور الأعضاء اليومي", show: true },
     { k: "events", icon: "CalendarDays", title: "الأنشطة والفعاليات", desc: "جدول الفعاليات وتواريخها", show: true, n: db.events.filter((e) => e.date >= todayKey()).length },
@@ -2400,6 +2684,7 @@ const NAV = [
   { k: "more", label: "المزيد", icon: "MoreHorizontal" }
 ];
 const TITLES = {
+  comparison:"مقارنة الأسابيع",
   home: "قائمة الأعضاء",
   steal: "فرص السرقات",
   chests: "الصناديق الأسبوعية",
@@ -2420,13 +2705,11 @@ function Centered({ children }) {
   return /* @__PURE__ */ React.createElement("div", { style: { minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center", color: "var(--muted)" } }, children);
 }
 function SkeletonScreen() {
-  return h("div", { className: "reaper-load", role: "status", "aria-label": "جارٍ التحميل" },
-    h("div", { className: "reaper-sigil", "aria-hidden": true },
-      h("span", { className: "reaper-ring r1" }),
-      h("span", { className: "reaper-ring r2" }),
-      h("span", { className: "reaper-core" }, h(Logo, { size: 42 }))),
-    h("div", { className: "reaper-mark", dir: "ltr" }, "SOA"),
-    h("div", { className: "reaper-sub" }, "جارٍ استدعاء البيانات…"));
+  const block=name=>h("div",{className:"skel skel-"+name});
+  return h("div",{className:"skel-screen gutter col",role:"status","aria-label":"جارٍ تحميل القائمة"},
+    h("div",{className:"skel-head"},block("circle"),h("div",{className:"skel-stack"},block("lg"),block("sm"))),
+    block("hero"),h("div",{className:"skel-chips"},[0,1,2,3].map(key=>h("i",{className:"skel",key}))),
+    Array.from({length:5},(_,key)=>h("div",{key,className:"skel skel-card"})));
 }
 function App() {
   const FB = window.FB;
@@ -2441,14 +2724,16 @@ function App() {
   const [ready, setReady] = useState({ data: false, users: false });
   const [fatal, setFatal] = useState("");
   const [setupErr, setSetupErr] = useState("");
+  const direction=useRef(-1);
   const [tab, setTab] = useState("home");
   const [sub, setSub] = useState(null);
   const navHistory = useRef([]);
-  const returning = useRef(false);
   const directory = useRef({});
   const drafts = useRef(new Map());
   useEffect(() => {
     drafts.current.clear();
+    setMemberId(null);
+    setSearchOpen(false);
     directory.current = {};
   }, [authUid]);
   const returnScroll = useRef(0);
@@ -2491,8 +2776,15 @@ function App() {
     update();
     return () => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
   }, [tab, sub]);
-  const [, setTick] = useState(0);
-  useEffect(() => { const id = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(id); }, []);
+  // Refresh calendar-dependent screens on day/week rollover, not on every poll.
+  const calendarKey=()=>todayKey()+currentWeekKey();
+  const [,setCalendar]=useState(calendarKey);
+  useEffect(()=>{
+    const refresh=()=>{if(!document.hidden) setCalendar(calendarKey());};
+    const id=setInterval(refresh,30000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{clearInterval(id);document.removeEventListener("visibilitychange",refresh);};
+  },[]);
   useEffect(() => {
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);
@@ -2503,6 +2795,7 @@ function App() {
       window.removeEventListener("offline", onOffline);
     };
   }, []);
+  const [searchOpen,setSearchOpen]=useState(false);
   const [memberId, setMemberId] = useState(null);
   const [toast, setToast] = useState(null);
   const loginFlag = useRef(false);
@@ -2519,13 +2812,13 @@ function App() {
       return;
     }
     const fail = (e) => setFatal(/permission/.test(e && e.code || "") ? "لا تملك صلاحية قراءة البيانات. إمّا أن الحساب غير مفعّل أو تم حذفه، أو لم تُنشر قواعد Firestore بعد." : FB.errMsg(e));
-    const off1 = FB.watchData((data) => {
+    const off1 = FB.watchData((data,confirmed=true) => {
       const n = { ...dbRef.current };
       DATA_KEYS.forEach((k) => {
         n[k] = data[k] !== void 0 ? data[k] : emptyDb()[k];
       });
       apply(n);
-      setReady((r) => ({ ...r, data: true }));
+      setReady((r) => ({ ...r, data: true, confirmed }));
     }, fail);
     const off2 = FB.watchUsers((users) => {
       apply({ ...dbRef.current, users });
@@ -2547,23 +2840,28 @@ function App() {
   }, [tab, sub]);
   const notify = (text, kind = "ok") => setToast({ text, kind, k: Math.random() });
   useRotationSync(db, me, online && ready.data && ready.users, notify);
-  const mutate = (fn, log, actor) => {
+  const {offerUndo,undoBar}=useUndo(me,notify,setToast);
+  const archive=useWeeklyArchive(me,ready.users && ready.confirmed && !fatal,dbRef);
+  const mutate = (fn, log, actor, undoLabel) => {
     const prev = dbRef.current;
     const n = JSON.parse(JSON.stringify(prev));
     fn(n);
     const who = actor || me;
     if (log && who) n.audit.unshift({ id: uid(), ts: Date.now(), by: who.name, role: who.role, text: log });
     n.audit = n.audit.slice(0, 300);
-    apply(n);
     const patch = {};
-    DATA_KEYS.forEach((k) => {
-      if (JSON.stringify(n[k]) !== JSON.stringify(prev[k])) patch[k] = n[k];
+    DATA_KEYS.forEach(k=>{
+      if (sameData(n[k],prev[k])) n[k]=prev[k];
+      else patch[k]=n[k];
     });
+    n.users=prev.users;
+    apply(n);
     if (Object.keys(patch).length) {
       if (pendingSaves.current === 0) failedSave.current = false;
       pendingSaves.current += 1;
       setSaveState("saving");
       FB.save(patch).then(() => {
+        if(undoLabel) offerUndo(prev,patch,undoLabel);
         if (failedPatch.current) failedPatch.current = null;
       }).catch((e) => {
         failedSave.current = true;
@@ -2575,6 +2873,7 @@ function App() {
       });
     }
   };
+  mutate.undoable=(fn,log)=>mutate(fn,log,null,log || "حذف الحضور");
   const retrySave = () => {
     const patch = failedPatch.current;
     if (!patch || !Object.keys(patch).length) return;
@@ -2667,22 +2966,25 @@ function App() {
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       return;
     }
-    if (k !== tab || sub) { navHistory.current.push(currentRoute()); history.pushState({ nav: 1 }, ""); flashReaper(); }
-    returning.current = false;
+    const pos = key=>NAV.findIndex(n=>n.k===key);
+    direction.current=pos(k)>pos(tab) ? -1 : 1;
+    navHistory.current.push(currentRoute());
+    history.pushState({ nav: 1 }, "");
+    if (k!==tab) flashReaper();
     setTab(k);
     setSub(null);
   };
   const goSub = (k) => {
+    direction.current=-1;
     navHistory.current.push(currentRoute());
     history.pushState({ nav: 1 }, "");
     setTab("more");
-    returning.current = false;
     setSub(k);
   };
   const popRoute = () => {
     const previous = navHistory.current.pop();
     if (!previous) return false;
-    returning.current = true;
+    direction.current=previous.tab===tab || NAV.findIndex(n=>n.k===previous.tab)<NAV.findIndex(n=>n.k===tab) ? 1 : -1;
     returnScroll.current = previous.y;
     setTab(previous.tab);
     setSub(previous.sub);
@@ -2706,12 +3008,13 @@ function App() {
   else if (page === "recruit") body = can.members(me) ? /* @__PURE__ */ React.createElement(Recruit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "accounts") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Accounts, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "report") body = /* @__PURE__ */ React.createElement(Report, null);
+  else if (page === "comparison") body = h(Comparison,{openMember:setMemberId});
   else if (page === "hof") body = h(HallOfFame, null);
   else if (page === "backup") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Backup, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   else if (page === "audit") body = can.leader(me) ? /* @__PURE__ */ React.createElement(Audit, null) : /* @__PURE__ */ React.createElement(Empty, { icon: "Lock", title: "لا تملك الصلاحية" });
   const atRoot = page === "home" && !navHistory.current.length;
   const sync = !online ? "بلا اتصال" : saveState === "saving" ? "جارٍ الحفظ" : saveState === "error" ? "تعذّر الحفظ" : "متصل · محفوظ";
-  return h(Ctx.Provider, { value: { db, me, mutate, notify, drafts } },
+  return h(Ctx.Provider, { value: { db, me, mutate, notify, drafts, offerUndo, archive } },
     h("header", { className: "header" },
       h("div", { className: "header-in gutter col" },
         atRoot ? h("span", { className: "brand-mark", "aria-hidden": true }) :
@@ -2722,8 +3025,9 @@ function App() {
           h("div", { className: "header-meta" }, h("span", { className: "header-sub" }, "SOA"),
             h("span", { className: "sync-state " + (!online ? "is-offline" : "is-" + saveState), role: "status" },
               h("i", { "aria-hidden": true }), sync))),
-        h("div", { className: "role-chip" }, h(Icon, { n: R(me.role).icon, size: 16 }), R(me.role).label))),
-    h("main", { className: "main gutter col" + (returning.current ? " returning" : ""), key: page, "data-page": page },
+        h("button",{type:"button",className:"icon-btn global-search","aria-label":"البحث الشامل","aria-haspopup":"dialog",onClick:()=>setSearchOpen(true)},h(Icon,{n:"Search",size:20})),
+        h("div", { className: "role-chip", title:R(me.role).label }, h(Icon, { n: R(me.role).icon, size: 16 }), R(me.role).label))),
+    h("main", { className: "main gutter col", key: page, "data-page": page, style:{"--origin":direction.current*16+"px"} },
       saveState === "error" ? h("div", { className: "note warn save-error-banner", role: "alert" },
         h(Icon, { n: "AlertTriangle", size: 18 }),
         h("span", { style: { flex: 1 } }, "تعذّر حفظ آخر التعديلات. تحقق من الاتصال ثم أعد المحاولة."),
@@ -2735,6 +3039,8 @@ function App() {
         NAV.map(n => h("button", { type: "button", key: n.k, className: "nav-btn" + (tab === n.k ? " on" : ""),
           "aria-current": tab === n.k ? "page" : undefined, onClick: () => goTab(n.k) },
           h(Icon, { n: n.icon, size: 22, sw: tab === n.k ? 2.2 : 1.8 }), h("span", null, n.label))))),
+    searchOpen && h(GlobalSearch,{close:()=>setSearchOpen(false),openMember:id=>{setSearchOpen(false);setMemberId(id);}}),
+    undoBar,
     memberId ? h(MemberSheet, { id: memberId, onClose: () => setMemberId(null) }) : null,
     toast ? h("div", { className: "toast-wrap", key: toast.k },
       h("div", { className: "toast" + (toast.kind === "warn" ? " warn" : ""), role: "status" },

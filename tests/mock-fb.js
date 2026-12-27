@@ -24,7 +24,14 @@
     signOut() {}, hasSetup: async () => true, signIn: async () => {},
     watchData: cb => { cbData = cb; setTimeout(() => cb(JSON.parse(JSON.stringify(data))), 0); return () => {}; },
     watchUsers: cb => { cbUsers = cb; setTimeout(() => cb(users.slice()), 0); return () => {}; },
-    save: async p => { window.__calls.push(['save', Object.keys(p)]); Object.assign(data, p); },
+    save: async p => { window.__calls.push(['save', Object.keys(p)]); Object.assign(data, structuredClone(p)); },
+    restoreChange:async build=>{
+      const patch=build(structuredClone(data));
+      if(!patch) return false;
+      Object.assign(data,patch);
+      cbData(structuredClone(data));
+      return true;
+    },
     watchPriority: (id, cb) => { cb(window.__private?.[id] || []); return () => {}; },
     changeRotation: async (change,pins) => {
       const patch = change(structuredClone(data));

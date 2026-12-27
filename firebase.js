@@ -79,13 +79,23 @@ const FB = {
     // ila l3ab l-user b tapat sari3a (kan-yt7dr tap tanya w yb9a b data qdima). Snapshot dyal server (mn ba3d l-ack) kay-t-applique 3adi.
     return onSnapshot(DB_DOC, { includeMetadataChanges: true }, (s) => {
       if (s.metadata.hasPendingWrites) return;
-      cb(s.exists() ? s.data() : {});
+      cb(s.exists() ? s.data() : {}, s.exists() && !s.metadata.fromCache);
     }, err);
   },
   watchUsers(cb, err) {
     return onSnapshot(collection(fs, "users"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), err);
   },
   save(patch) { return updateDoc(DB_DOC, patch); },
+  restoreChange(build) {
+    return runTransaction(fs,async tx=>{
+      const latest=await tx.get(DB_DOC);
+      if(!latest.exists()) return false;
+      const patch=build(latest.data());
+      if(!patch) return false;
+      tx.update(DB_DOC,patch);
+      return true;
+    });
+  },
   // Concurrent starts and week transitions must use the latest shared queue.
   watchPriority(id, cb, err) {
     return onSnapshot(doc(fs, "turnSecrets", id), snap => cb(snap.data()?.pins || []), err);

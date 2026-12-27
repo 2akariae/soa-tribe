@@ -927,8 +927,6 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
  .login-logo .gold-text{animation-delay:.065s}
  .login-card{animation-delay:.11s}
  .login-card .status-line.bad{animation:row-in .2s ease-out}
- .main{--origin:-12px}
- .main.returning{--origin:12px}
  .main[data-page]>:nth-child(n):not(.sheet-wrap,.savebar,.toast-wrap):not(:has(.sheet-wrap)){animation:route-in .26s var(--ease-out) backwards}
  .main[data-page]>:nth-child(2){animation-delay:35ms}
  .main[data-page]>:nth-child(3){animation-delay:65ms}
@@ -944,7 +942,7 @@ button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2
   .login-card .btn-gold:hover,.splash-skip:hover{box-shadow:0 6px 24px #e6b35e22;border-color:#eac28288}
  }
 }
-@keyframes route-in{from{opacity:0;translate:var(--origin) 4px}}
+@keyframes route-in{from{opacity:0;translate:var(--origin,0px) 0}}
 @keyframes panel-rise{from{opacity:.3;translate:0 10px;scale:.98}}
 
 /* Live turn display */
@@ -1364,8 +1362,8 @@ body::after{background:linear-gradient(180deg,transparent,rgba(6,7,9,.85));heigh
   box-shadow:none!important;
 }
 .nav-slider::before{
-  background:linear-gradient(160deg,rgba(212,219,230,.18),rgba(212,219,230,.07))!important;
-  border:1px solid rgba(212,219,230,.24)!important;
+  background:linear-gradient(160deg,#7a253650,#39192166)!important;
+  border:1px solid #ac586969!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.12)!important;
 }
 .savebar{
@@ -1447,7 +1445,7 @@ button:focus-visible,select:focus-visible{outline:2px solid rgba(212,219,230,.75
 .toast{background:rgba(19,23,31,.96)!important;border:1px solid rgba(212,219,230,.22)!important;box-shadow:0 16px 38px -14px rgba(0,0,0,.92)!important}
 
 /* =====================================================================
-   Reaper of Souls: spectral silver-ice loader, click wisps & ambient glow
+   Click feedback and ambient glow
    ===================================================================== */
 :root{
   --soul:#cfe2ff;
@@ -1459,7 +1457,7 @@ body{
   background-color:#06080d;
   background-image:
     radial-gradient(62% 42% at 50% -10%,rgba(130,170,240,.14),transparent 72%),
-    radial-gradient(45% 36% at 100% 38%,rgba(104,142,216,.085),transparent 72%),
+    radial-gradient(45% 36% at 100% 38%,rgba(131,27,42,.13),transparent 72%),
     radial-gradient(42% 32% at 0% 88%,rgba(128,162,232,.075),transparent 72%);
 }
 /* Spectral click ripple & drifting soul wisps (site-wide) */
@@ -1473,36 +1471,6 @@ body{
   position:fixed;pointer-events:none;z-index:1201;width:5px;height:5px;border-radius:50%;
   background:#dceaff;box-shadow:0 0 8px 1px rgba(154,194,255,.85);
 }
-/* Reaper of Souls loading sigil */
-.reaper-load{
-  min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
-  background:radial-gradient(ellipse 360px 320px at 50% 44%,rgba(116,158,236,.16),transparent 72%),#06080d;
-  color:var(--soul);text-align:center;padding:24px;overflow:hidden;
-}
-.reaper-sigil{position:relative;width:128px;height:128px;display:grid;place-items:center}
-.reaper-ring{position:absolute;inset:0;border-radius:50%;pointer-events:none}
-.reaper-ring.r1{
-  border:1.5px solid transparent;border-top-color:#e4f0ff;border-bottom-color:rgba(130,170,240,.55);
-  box-shadow:0 0 22px -2px rgba(142,182,250,.45),inset 0 0 18px -4px rgba(142,182,250,.3);
-  animation:reaper-spin 2.2s linear infinite;
-}
-.reaper-ring.r2{
-  inset:14px;border:1px dashed rgba(207,226,255,.42);
-  border-inline-start-color:#cfe2ff;
-  animation:reaper-spin 4.4s linear infinite reverse;
-}
-.reaper-core{
-  width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle at 50% 35%,rgba(44,62,98,.85),rgba(11,15,24,.95));
-  border:1px solid rgba(207,226,255,.42);color:#e6f0ff;
-  box-shadow:0 0 32px rgba(130,170,240,.4),inset 0 0 18px rgba(180,210,255,.22);
-  animation:reaper-breathe 2.4s ease-in-out infinite;
-}
-.reaper-mark{font:600 18px/1 Georgia,serif;letter-spacing:.42em;text-indent:.42em;color:#e6f0ff;text-shadow:0 0 18px rgba(142,182,250,.55)}
-.reaper-sub{font-size:13px;color:#9eb2d4;letter-spacing:.02em;animation:reaper-fade 2.2s ease-in-out infinite}
-@keyframes reaper-spin{to{transform:rotate(360deg)}}
-@keyframes reaper-breathe{0%,100%{transform:scale(.96);box-shadow:0 0 24px rgba(130,170,240,.32),inset 0 0 14px rgba(180,210,255,.16)}50%{transform:scale(1.04);box-shadow:0 0 42px rgba(154,194,255,.58),inset 0 0 22px rgba(215,232,255,.32)}}
-@keyframes reaper-fade{0%,100%{opacity:.55}50%{opacity:1}}
 /* Subtle spectral glow across interactive elements */
 .btn-gold{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 22px -6px rgba(142,182,250,.35)!important}
 .btn-gold:hover:not(:disabled){box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 28px -4px rgba(164,200,255,.52)!important}
@@ -1512,28 +1480,19 @@ body{
 .turn-pill{box-shadow:inset 0 1px 0 rgba(220,235,255,.16),0 0 18px -6px var(--soul-glow)!important}
 .chip.on{border-color:rgba(195,216,250,.48)!important;box-shadow:0 0 16px -6px var(--soul-glow)!important}
 .input:focus,.search:focus-within{border-color:rgba(186,214,255,.58)!important;box-shadow:0 0 0 3px rgba(142,182,250,.14),0 0 20px -6px var(--soul-glow)!important}
-@media(prefers-reduced-motion:reduce){
-  .reaper-ring,.reaper-core,.reaper-sub{animation:none!important}
-}
+
 
 /* SOA emblem in member avatars & ghostly Reaper flash on board transitions */
 .soa-avatar{overflow:hidden;padding:3px}
 .soa-avatar .logo-img{display:grid!important;place-items:center}
 .soa-avatar .logo-img::after,.soa-avatar .logo-img::before{display:none!important}
 .soa-avatar .logo-img img{width:100%!important;height:100%!important;object-fit:contain!important;filter:drop-shadow(0 0 6px rgba(186,214,255,.35))}
-.reaper-core .logo-img::after,.reaper-core .logo-img::before{display:none!important}
-.reaper-core .logo-img img{width:100%!important;height:100%!important;object-fit:contain!important;filter:drop-shadow(0 0 10px rgba(186,214,255,.55))}
 .reaper-flash{
   position:fixed;inset:0;z-index:70;pointer-events:none;display:grid;place-items:center;
   background:radial-gradient(ellipse min(58vw,270px) min(60vw,310px),#030101f5 20%,#100403b0 58%,transparent)
 }
-.reaper-flash .reaper-emblem{width:min(53vw,38svh,222px);animation:reaper-pass .94s cubic-bezier(.18,.62,.34,1) both}
+.reaper-flash .reaper-emblem{width:min(53vw,38svh,222px)}
 .reaper-flash img{filter:brightness(1.34) saturate(1.45) drop-shadow(0 3px 11px #7f11098a)}
-@keyframes reaper-pass{
-  0%{transform:translateY(8px) scale(.91)}
-  53%{transform:translateY(-2px) scale(1)}
-  100%{transform:translateY(-12px) scale(1.13)}
-}
 @media(prefers-reduced-motion:reduce){
   .turn-pill{transition:none!important}
   .toast-wrap .toast,.empty svg,.gacha-ok .gacha-bar i::after,.chest-card.tier-rare::after,.skel::after{animation:none!important}
@@ -1562,3 +1521,53 @@ body:has(.sheet-wrap) .toast-wrap .toast{padding:7px 12px;font-size:12px}
   .sticky-bar{margin-inline:-12px;padding-inline:12px}
   .sheet-body{padding-inline:12px}
 }
+
+/* Search, history and weekly activity */
+.global-search{flex:none;color:#d4dbe6;border:1px solid #ffffff19;border-radius:13px;background:#ffffff06}
+.global-search:focus-visible,.timeline-trigger:focus-visible,.trend-bars button:focus-visible{outline:2px solid #ef92a0}
+.search-results .pick-item{border-radius:0;border-bottom:1px solid #ffffff12}
+.search-results .pick-label{flex:1}
+.search-results .pick-item>svg:first-child,.timeline-trigger svg,.member-history svg{color:#e78d99}
+.result-detail p{white-space:pre-wrap;overflow-wrap:anywhere}
+.member-history{margin:0;padding:0;list-style:none}
+.sheet-body .member-history li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #ffffff12}
+.member-history li>div{display:grid;gap:3px;min-width:0}
+.member-history time{font:12px system-ui;color:var(--muted);text-align:right}
+.member-history span{font-size:14px;color:#c9d0dc}
+.trend-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+.trend-head b{font:650 30px/1.2 system-ui}
+.trend-bars{display:grid;grid-template-columns:repeat(8,1fr);margin:18px 0 30px;height:136px;background:repeating-linear-gradient(to top,#ffffff12 0 1px,transparent 1px 25%)}
+.trend-bars button{display:flex;align-items:flex-end;justify-content:center;position:relative;padding:0;min-width:0;border-radius:6px}
+.trend-bars small{position:absolute;top:calc(100% + 6px);font:11px system-ui;color:var(--muted)}
+.trend-bars i{width:min(60%,42px);border-radius:5px 5px 0 0;background:linear-gradient(#bac7d9,#627188)}
+.trend-bars button[aria-pressed=true]{background:#cd455913;box-shadow:inset 0 -2px #ef8798}
+.trend-bars button[aria-pressed=true] i{background:linear-gradient(#fd9caa,#932337)}
+.trend-bars button[aria-pressed=true] small,.trend-values{color:#ffabb7}
+.trend-values{font:600 13px system-ui}
+.main[data-page="comparison"] .pick-item{padding-inline:0;flex-wrap:wrap}
+.archive-panel{display:grid;gap:12px}
+.archive-panel>*{margin:0}
+.undo-bar{position:fixed;z-index:91;inset-inline:12px;bottom:calc(96px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;max-width:460px;margin:auto;padding:7px 10px;background:#181b23;border:1px solid #994452;border-radius:16px;box-shadow:0 12px 32px #0008;overflow:hidden}
+.undo-bar>span{font-size:13px;flex:1;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.undo-bar .btn{min-height:42px;padding:6px 12px;color:#ffb1be}
+.undo-bar~.toast-wrap{bottom:calc(165px + env(safe-area-inset-bottom))}
+body:has(.savebar) .undo-bar{bottom:calc(175px + env(safe-area-inset-bottom))}
+body:has(.sheet-wrap) .undo-bar{top:calc(8px + env(safe-area-inset-top));bottom:auto}
+body:has(.undo-bar) .sheet-wrap{padding-top:calc(78px + env(safe-area-inset-top))}
+body:has(.undo-bar) .sheet-wrap .sheet{max-height:calc(100dvh - 94px - env(safe-area-inset-top))}
+body:has(.sheet-wrap) .undo-bar~.toast-wrap{top:calc(76px + env(safe-area-inset-top))}
+@media(max-width:420px){
+  .header .role-chip{font-size:0;gap:0;padding:7px}
+  .trend-bars small{font-size:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .undo-bar::after{content:"";position:absolute;inset: auto 0 0;height:2px;background:#d86174;transform-origin:right;animation:undo-clock 10s linear forwards}
+  .roster-grid .mcard:nth-child(-n+6),.skel-card{animation:row-in .25s var(--ease-out) backwards}
+  .roster-grid .mcard:nth-child(2),.skel-card:nth-child(5){animation-delay:40ms}
+  .roster-grid .mcard:nth-child(3),.skel-card:nth-child(6){animation-delay:80ms}
+  .roster-grid .mcard:nth-child(4),.skel-card:nth-child(7){animation-delay:120ms}
+  .roster-grid .mcard:nth-child(5),.roster-grid .mcard:nth-child(6),.skel-card:nth-child(8){animation-delay:160ms}
+  .trend-bars i{animation:trend-rise .4s ease-out backwards;transform-origin:bottom}
+}
+@keyframes undo-clock{to{transform:scaleX(0)}}
+@keyframes trend-rise{from{transform:scaleY(0)}}

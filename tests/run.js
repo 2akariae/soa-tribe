@@ -17,8 +17,9 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(await intro.locator('html.booting,.night-stage').count()===0,'intro releases app');
   const tabs = intro.locator('.nav-btn');
   await tabs.nth(1).click();
+  const firstPass = await intro.locator(".reaper-flash").elementHandle();
   await tabs.nth(2).click();
-  ok(await intro.locator('.reaper-flash').count()===1,'rapid navigation replaces the previous Reaper');
+  ok(await firstPass.evaluate(el=>el.isConnected) && await intro.locator('.reaper-flash').count()===1,'rapid navigation keeps the same Reaper animation');
   ok(await intro.locator('.reaper-flash img').evaluate(img=>!/(invert|grayscale)/.test(getComputedStyle(img).filter)), 'Reaper retains emblem colors');
   await intro.waitForSelector('.reaper-flash',{state:'detached',timeout:1500});
   await intro.emulateMedia({reducedMotion:'reduce'});
@@ -212,6 +213,9 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.waitForSelector('.turn-start');
   ok(await p.locator('.turn-start').isDisabled(), 'reset clears selection');
   ok(await p.evaluate(() => !window.__data().rotation.share), 'reset revokes viewer link');
+  await p.click('.undo-bar .btn');
+  await p.waitForSelector('.turn-index');
+  ok(await p.evaluate(()=>window.__data().rotation.queue.length===3 && !window.__data().rotation.share),'undo reset restores queue without reactivating a revoked link');
   await p.click('.turn-tabs button:first-of-type');
   await p.click('.chest-picker .pick-choice');
   await p.fill('#chest-member-search','Aya');
@@ -227,5 +231,72 @@ const { chromium } = require('playwright'); const path = require('path'); const 
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow ' + width + ' tab ' + tab);
     }
   }
+  p = await mk('leader',{reducedMotion:'no-preference'});
+  await p.setViewportSize({width:320,height:680});
+  await p.evaluate(()=>{
+    const db=window.__data();
+    const wk=currentWeekKey();
+    db.events.push({id:'ev1',title:'Winter meeting',date:todayKey(),desc:'Main hall'});
+    db.kicks.push({id:'ban1',name:'Former member',date:todayKey(),weid:'600001',reason:'Inactive'});
+    db.warnings.push({id:'w1',memberId:'a1',date:todayKey(),reason:'Test warning'});
+    for(const [i,n] of [1500,1200,820,600].entries()) window.__seedActivity(addDays(wk,(i-3)*7),{a1:n,a2:1000});
+  });
+  const clickSearch=async q=>{
+    await p.click('.global-search');
+    await p.fill('#global-query',q);
+    await p.click('.search-results button');
+  };
+  await clickSearch('Winter');
+  ok((await p.innerText('.result-detail')).includes('Main hall'),'global event details');
+  await p.click('.sheet-back');
+  await p.fill('#global-query','600001');
+  await p.click('.search-results button');
+  ok((await p.innerText('.result-detail')).includes('Inactive'),'global kick ID search');
+  await p.click('.close-action');
+  await clickSearch('81891885');
+  await p.click('.timeline-trigger');
+  ok((await p.innerText('.member-history')).includes('Test warning') && await p.locator('.member-history li').count()===6,'member history includes join date, warning and four weeks');
+  await p.click('.sheet-back');
+  await p.click('.profile-management .btn-danger');
+  await p.click('.sheet .btn-danger');
+  await p.waitForSelector('.undo-bar');
+  ok(await p.evaluate(()=>!window.__data().members.some(m=>m.id==='a1')),'kick applied before undo');
+  await p.click('.undo-bar .btn');
+  await p.waitForFunction(()=>window.__data().members.some(m=>m.id==='a1'));
+  ok(await p.evaluate(()=>window.__data().kicks.length===1 && window.__data().audit[0].text.includes('تراجع')),'undo restores member and ban list and appends audit');
+  await p.click('.alert-row:has-text("3 أسابيع")');
+  ok(await p.locator('.trend-bars button').count()===8 && await p.locator('.trend-values').count()===1,'eight weeks and one declining member');
+  await p.click('.trend-bars button:nth-child(7)');
+  ok((await p.innerText('.trend-head b'))==='910','selected week average');
+  ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'narrow comparison fits viewport');
+  await more(p,'نسخة احتياطية');
+  await p.waitForSelector('.archive-panel select');
+  ok(await p.evaluate(async()=>{
+    const k=currentWeekKey();
+    const saved=await readWeeklyBackup('u1',k);
+    const list=await weeklyArchive('u1',k,window.__data());
+    const again=await readWeeklyBackup('u1',k);
+    return list.length===1 && saved.exportedAt===again.exportedAt && !again.users && !again.rotation.share && !again.rotation.pins && !again.events.length;
+  }),'automatic archive keeps first weekly state without users or private links');
+  await p.click('.archive-panel .btn-pair button:last-child');
+  await p.waitForSelector('.sheet');
+  ok(await p.locator('.sheet').count()===1,'archive restore requires confirmation');
+  await p.click('.sheet-back');
+  await p.click('.nav-btn:first-of-type');
+  await clickSearch('81891885');
+  await p.click('.profile-management .btn-danger');
+  await p.click('.sheet .btn-danger');
+  await p.waitForSelector('.undo-bar');
+  await p.evaluate(()=>window.__data().members[0].name='Changed elsewhere');
+  await p.click('.undo-bar .btn');
+  await p.waitForSelector('.toast.warn');
+  ok(await p.evaluate(()=>window.__data().members[0].name==='Changed elsewhere' && !window.__data().members.some(m=>m.id==='a1')),'undo refuses conflicting edits');
+  ok(await p.evaluate(async()=>{
+    let list;
+    const db=window.__data();
+    const start=currentWeekKey();
+    for(let i=0;i<10;i++) list=await weeklyArchive('test-retention',addDays(start,7*i),db);
+    return list.length===8 && list[7]===addDays(start,14) && list[0]===addDays(start,63);
+  }), 'archive rotates the last eight weeks');
   console.log('ERRORS', errs); await b.close(); process.exit(fails || errs.length ? 1 : 0);
 })();
