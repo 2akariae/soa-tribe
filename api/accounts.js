@@ -17,6 +17,10 @@ async function handle(req,res,connect=services){
   if(!/^application\/json(?:;|$)/i.test(req.headers["content-type"]||""))return fail(415);
   const {action,key,password,uid}=req.body||{};
   if(!["login","reset","delete"].includes(action))return fail(400);
+  if(action==="login" && connect===services && (!process.env.SOA_FIREBASE_ADMIN || !process.env.SOA_FIREBASE_WEB_KEY)){
+    res.setHeader("X-SOA-Login","legacy");
+    return fail(503);
+  }
   if(action!=="delete" && (typeof password!=="string" || !password || password.length>4096))return fail(400);
   try{
     const {auth,db}=connect();

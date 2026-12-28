@@ -58,6 +58,13 @@ async function accountRequest(action,body){
     response=await fetch("/api/accounts",{method:"POST",headers,redirect:"error",cache:"no-store",
       body:JSON.stringify({action,...body})});
   }catch{throw {code:"unavailable"};}
+  // Temporary rollout: only use the previous lookup when explicitly unconfigured.
+  // The new rules deny this lookup. Never retry a rejected password.
+  if(action==="login" && response.status===503 && response.headers.get("X-SOA-Login")==="legacy"){
+    const snap=await getDoc(doc(fs,"logins",body.key));
+    if(!snap.exists())throw {code:"auth/invalid-credential"};
+    return {email:snap.data().email};
+  }
   if(response.status===401)throw {code:"auth/invalid-credential"};
   if(response.status===403)throw {code:"permission-denied"};
   if(!response.ok || !response.headers.get("content-type")?.includes("application/json"))throw {code:"unavailable"};

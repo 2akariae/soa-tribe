@@ -12,6 +12,16 @@ const env={
 vm.runInNewContext(source.replace(/^import [^;]+;/gm,""),env);
 (async()=>{
   const base={activity:{week:{"a.1":20,b:30}}};
+  let lookups=0;
+  env.getDoc=async()=>{lookups++;return {exists:()=>true,data:()=>({email:"test@soa.app"})};};
+  env.signInWithEmailAndPassword=async(_,email)=>assert.equal(email,"test@soa.app");
+  env.fetch=async()=>({status:503,headers:{get:()=>"legacy"}});
+  await env.window.FB.signIn("123","mock");
+  for(const status of [401,403,503]){
+    env.fetch=async()=>({status,headers:{get:()=>null}});
+    await assert.rejects(env.window.FB.signIn("123","mock"));
+  }
+  assert.equal(lookups,1);
   await env.window.FB.save({activity:{week:{"a.1":22,b:30}}},base);
   await env.window.FB.save({activity:{week:{"a.1":20}}},base);
   assert.deepEqual(writes.map(([p,v,...rest])=>[p.parts,v,...rest]),[
