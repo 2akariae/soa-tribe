@@ -127,7 +127,7 @@ function CommandCenter({wk,rows,go,openMember}){
     return [["full","كاملة"],["reduced","خفيفة"],["off","متوقفة"]].map(([key,title])=>h(Btn,{key,kind:key===motion?"gold":"ghost","aria-pressed":key===motion,onClick:()=>{
       setMotion(key);document.documentElement.dataset.motion=key;
       try{localStorage.setItem("soa-motion",key);}catch{}
-    }},title));
+    }},title)).concat(h("button",{key:"replay",type:"button",className:"btn btn-ghost gate-replay",disabled:motion!=="full"||matchMedia("(prefers-reduced-motion: reduce)").matches,onClick:()=>window.dispatchEvent(new Event("soa-replay"))},"\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u0642\u062f\u0645\u0629"));
   }
   return h("section",{className:"panel-v4 command-v4"},
     h("button",{className:"goal-v4",onClick:()=>go("activity")},

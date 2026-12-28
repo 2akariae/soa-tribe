@@ -639,7 +639,16 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
-function Splash({ onDone }) {
+function Splash({ onDone, replay }) {
+  const sound = React.useRef(null);
+  const [audible, setAudible] = useState(false);
+  function toggleSound() {
+    const audio = sound.current;
+    if (!audio.paused) { audio.pause(); setAudible(false); return; }
+    audio.currentTime = (performance.now() - started.current) / 1000;
+    audio.play().then(() => setAudible(true)).catch(() => setAudible(false));
+  }
+  const started = React.useRef(0);
   const h = React.createElement;
   const [ready, setReady] = useState(false);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
@@ -650,11 +659,11 @@ function Splash({ onDone }) {
   };
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches || calmMotion() || sessionValue("intro",false)) { finish(); return; }
+    if (motion.matches || calmMotion() || (!replay && sessionValue("intro",false))) { finish(); return; }
     let cancelled = false;
     const photo = new Image();
     photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
-    const timeout = setTimeout(finish, 1400);
+    const timeout = setTimeout(finish, 3500);
     photo.decode().then(() => {
       if (cancelled) return;
       clearTimeout(timeout);
@@ -669,18 +678,25 @@ function Splash({ onDone }) {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const reveal=setTimeout(()=>document.documentElement.classList.remove("booting"),5380);
+    started.current = performance.now();
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.src = new URL("assets/gate.wav",base).href;
+    sound.current = audio;
+    const reveal=setTimeout(()=>document.documentElement.classList.remove("booting"),5150);
     const end=setTimeout(finish,5900);
     const hide=()=>{if(document.hidden)finish();};
     document.addEventListener("visibilitychange",hide);
     return ()=>{
       document.removeEventListener("visibilitychange",hide);
+      audio.pause();
       [reveal,end].forEach(clearTimeout);
     };
   },[ready]);
   return h("div",{className:"splash"+(ready?" gate-playing":"")},
     h("div",{className:"gate-wall","aria-hidden":true},
       h("div",{className:"gate-frame"},
+        h("div",{className:"gate-haze"}),
         h("div",{className:"gate-dust"}),
         h("div",{className:"gate-leaf gate-left"}),
         h("div",{className:"gate-leaf gate-right"}),
@@ -689,6 +705,7 @@ function Splash({ onDone }) {
       h("div",{className:"gate-brand"},
         h("div",{className:"reaper-emblem"},h(Logo,{size:168})),
         h("strong",{dir:"ltr"},"SOA"))),
+    ready && h("button",{type:"button",className:"gate-sound","aria-pressed":audible,onClick:toggleSound},audible?"\u0643\u062a\u0645":"\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0635\u0648\u062a"),
     h("button", { type:"button", className:"splash-skip", onClick:finish }, "\u062a\u062e\u0637\u064a", h(Icon, { n:"ArrowRight", size:16 })));
 }
 
@@ -3126,7 +3143,12 @@ function App() {
 function Root() {
   useClickFeedback();
   const [splash, setSplash] = useState(true);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(App, null), splash ? /* @__PURE__ */ React.createElement(Splash, { onDone: () => setSplash(false) }) : null);
+  useEffect(() => {
+    const replay = () => setSplash("replay");
+    window.addEventListener("soa-replay",replay);
+    return () => window.removeEventListener("soa-replay",replay);
+  }, []);
+  return React.createElement(React.Fragment, null, React.createElement(App, null), splash ? React.createElement(Splash, { replay:splash==="replay", onDone: () => setSplash(false) }) : null);
 }
 document.addEventListener("pointerdown", (e) => { window.__lastTap = e.target && e.target.closest ? (e.target.closest("button,.list-row,input,label") || e.target) : null; }, true);
 document.documentElement.classList.add("booting");
