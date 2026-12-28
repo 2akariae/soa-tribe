@@ -5,6 +5,29 @@
 - `firestore.rules` : قواعد الأمان (انسخها إلى Firebase Console > Firestore > Rules ثم Publish)
 - `turns.html` w `turns.js` kay3rdo ghir tertib dyal nobat.
 
+## Account API rollout (existing SOA project)
+
+Do not publish the new rules before upgrading the client. A static-only server
+cannot handle sign-in with this version. Use Vercel Node functions on the same origin.
+
+1. Configure server-only Vercel secrets: `SOA_FIREBASE_ADMIN` (service account
+   JSON for anarchy-86ae0, restricted to required Firestore and Firebase Auth
+   operations) and `SOA_FIREBASE_WEB_KEY` (the project's Firebase Web API key).
+   Never commit credentials or paste them in chat. Do not expose production
+   credentials to untrusted preview branches. Rate-limit POST /api/accounts at
+   the edge and exclude request bodies from logs.
+2. Verify an existing leader and admin can sign in on a trusted preview.
+   The endpoint verifies the password with Identity Toolkit before returning
+   the generated alias; the browser signs into Firebase with that alias.
+   Both calls consume sign-in quota. Verify UID continuity and deletion only
+   with disposable accounts. No existing orphan accounts are auto-deleted.
+3. Roll out the client and API together. Refresh installed clients before
+   restricting login lookups. Run the Firestore rules dry run, then deploy
+   reviewed rules separately. Test leader/admin access again. Older clients
+   cannot resolve login aliases after this change.
+4. On rollback keep the API available to the new client. Do not re-enable
+   public login lookups. Existing staff data stays at soa/db; no migration.
+
 ## Logo
 Sta3mel `logo-emblem.webp` bla background. Ila ma tchargach, lapp katsta3mel `logo.jpeg`.
 

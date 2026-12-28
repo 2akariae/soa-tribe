@@ -1020,6 +1020,39 @@ function sameData(a,b) {
   const keys=Object.keys(a);
   return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k) && sameData(a[k],b[k]));
 }
+// Rebase only the original edits. Never replay a stale section over another editor.
+function retryPatch(latest,{before,patch}) {
+  const result={};
+  for(const [section,next] of Object.entries(patch)){
+    const old=before[section], current=latest[section] ?? emptyDb()[section];
+    if(sameData(current,next)) continue;
+    if(section==="audit" && next[0]?.id && sameData(next.slice(1),old.slice(0,next.length-1))){
+      if(!current.some(a=>a.id===next[0].id)) result.audit=[next[0],...current].slice(0,300);
+      continue;
+    }
+    if(!["activity","donations","attendance","stealing","gacha"].includes(section)){
+      if(!sameData(old,current)) return null;
+      result[section]=next;
+      continue;
+    }
+    const merged={...current};
+    for(const period of new Set([...Object.keys(old),...Object.keys(next)])){
+      const from=old[period]||{}, to=next[period]||{}, live=current[period]||{};
+      if(sameData(from,to)) continue;
+      const values={...live};
+      for(const id of new Set([...Object.keys(from),...Object.keys(to)])){
+        if(sameData(from[id],to[id]) || sameData(live[id],to[id])) continue;
+        if(!sameData(live[id],from[id])) return null;
+        if(Object.hasOwn(to,id)) values[id]=to[id];
+        else delete values[id];
+      }
+      if(Object.keys(values).length) merged[period]=values;
+      else delete merged[period];
+    }
+    if(!sameData(merged,current))result[section]=merged;
+  }
+  return result;
+}
 function undoPatch(latest,action,me) {
   if (action.owner!==me.id || !Object.keys(action.after).every(k=>sameData(latest[k],action.after[k]))) return null;
   const entry={id:uid(),ts:Date.now(),by:me.name,role:me.role,text:"تراجع عن "+action.label};
@@ -2757,7 +2790,15 @@ function App() {
   const [saveState, setSaveState] = useState("saved");
   const pendingSaves = useRef(0);
   const failedSave = useRef(false);
-  const failedPatch = useRef(null);
+  const failures = useRef([]);
+  const [conflict,setConflict]=useState(false);
+  useEffect(()=>{
+    failures.current=[];
+    pendingSaves.current=0;
+    failedSave.current=false;
+    setConflict(false);
+    setSaveState("saved");
+  },[authUid]);
   const hasDirtyDrafts = () => {
     for (const v of drafts.current.values()) {
       if (v && Object.keys(v).length > 0) return true;
@@ -2868,39 +2909,49 @@ function App() {
     n.users=prev.users;
     apply(n);
     if (Object.keys(patch).length) {
-      if (pendingSaves.current === 0) failedSave.current = false;
+      const queue=failures.current;
+      const before=Object.fromEntries(Object.keys(patch).map(k=>[k,prev[k]]));
       pendingSaves.current += 1;
       setSaveState("saving");
       FB.save(patch,prev).then(() => {
-        if(undoLabel) offerUndo(prev,patch,undoLabel);
-        if (failedPatch.current) failedPatch.current = null;
+        if(queue===failures.current && undoLabel) offerUndo(prev,patch,undoLabel);
       }).catch((e) => {
+        if(queue!==failures.current) return;
         failedSave.current = true;
-        failedPatch.current = { ...(failedPatch.current || {}), ...patch };
+        queue.push({before,patch});
         notify(FB.errMsg(e), "warn");
       }).finally(() => {
+        if(queue!==failures.current) return;
         pendingSaves.current = Math.max(0, pendingSaves.current - 1);
         if (pendingSaves.current === 0) setSaveState(failedSave.current ? "error" : "saved");
       });
     }
   };
   mutate.undoable=(fn,log)=>mutate(fn,log,null,log || "حذف الحضور");
-  const retrySave = () => {
-    const patch = failedPatch.current;
-    if (!patch || !Object.keys(patch).length) return;
+  const retrySave = async () => {
+    const queue=failures.current;
+    if(!queue.length || pendingSaves.current) return;
     pendingSaves.current += 1;
-    failedSave.current = false;
     setSaveState("saving");
-    FB.save(patch).then(() => {
-      failedPatch.current = null;
+    try {
+      const count=queue.length;
+      for(let i=0;i<count;i++){
+        const job=queue[0];
+        const saved=await FB.restoreChange(data=>queue===failures.current ? retryPatch(data,job) : null);
+        if(queue!==failures.current)return;
+        if(!saved){setConflict(true);return;}
+        queue.shift();
+        setConflict(false);
+      }
       notify("تمت إعادة الحفظ بنجاح");
-    }).catch((e) => {
-      failedSave.current = true;
-      notify(FB.errMsg(e), "warn");
-    }).finally(() => {
+    } catch(e) {
+      if(queue===failures.current)notify(FB.errMsg(e),"warn");
+    } finally {
+      if(queue!==failures.current)return;
+      failedSave.current=queue.length>0;
       pendingSaves.current = Math.max(0, pendingSaves.current - 1);
       if (pendingSaves.current === 0) setSaveState(failedSave.current ? "error" : "saved");
-    });
+    }
   };
   useEffect(() => {
     if (!me || me.role !== "leader" || !ready.data) return;
@@ -3042,7 +3093,12 @@ function App() {
     h("main", { className: "main gutter col", key: page, "data-page": page, style:{"--origin":direction.current*16+"px"} },
       saveState === "error" ? h("div", { className: "note warn save-error-banner", role: "alert" },
         h(Icon, { n: "AlertTriangle", size: 18 }),
-        h("span", { style: { flex: 1 } }, "تعذّر حفظ آخر التعديلات. تحقق من الاتصال ثم أعد المحاولة."),
+        h("span", { style: { flex: 1 } }, conflict ? "تغيّرت نفس البيانات. لم نستبدل التعديل الأحدث." : "تعذّر حفظ بعض التعديلات. تحقق من الاتصال ثم أعد المحاولة."),
+        conflict && h(ConfirmBtn,{label:"تجاهل التعديل المتعارض",onConfirm:()=>{
+          failures.current.shift();setConflict(false);
+          failedSave.current=failures.current.length>0;
+          if(!failedSave.current)setSaveState("saved");
+        }}),
         h(Btn, { kind: "gold", className: "btn-sm", icon: "RotateCw", onClick: retrySave }, "إعادة المحاولة")) : null,
       body),
     h("nav", { className: "nav", "aria-label": "التنقل الرئيسي" },

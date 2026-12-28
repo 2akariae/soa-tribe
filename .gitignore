@@ -1,1 +1,6 @@
 /.private/
+node_modules/
+.env*
+.vercel/
+firebase-debug.log
+shot-*.png

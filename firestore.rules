@@ -1,4 +1,8 @@
 rules_version = '2';
+// Existing SOA project: meta/setup is a permanent bootstrap marker.
+// users/{uid}: name, weid, immutable email/role, optional admin permissions.
+// logins/{normalizedWeid}: uid and generated email, resolved by server only.
+// soa/db: staff roster, weekly maps and logs; turnViews: revocable public view.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -9,25 +13,55 @@ service cloud.firestore {
     function isStaff() { return hasUser() && (me().role == 'leader' || me().role == 'admin'); }
     // مسؤول: عنده الصلاحية p داخل مصفوفة perms
     function perm(p) { return isLeader() || (hasUser() && me().role == 'admin' && (p in me().get('perms', []))); }
-    function setupOpen() { return signedIn() && !exists(/databases/$(database)/documents/meta/setup); }
+    function setupOpen() {
+      return signedIn() && !exists(/databases/$(database)/documents/meta/setup)
+        && getAfter(/databases/$(database)/documents/meta/setup).data.done == true
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'leader';
+    }
+    function validUser(d) {
+      return d.keys().hasOnly(['name','weid','email','role','perms'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 128
+        && d.weid is string && d.weid.size() > 0 && d.weid.size() <= 128
+        && d.email is string && d.email.size() <= 254 && d.email.matches('[a-z0-9]+-[a-z0-9]+@soa[.]app')
+        && d.role in ['leader','admin'] && d.get('perms',[]) is list
+        && d.get('perms',[]).size() <= 5
+        && d.get('perms',[]).hasOnly(['members','activity','chests','steal','events']);
+    }
+    function validLogin(k,d) {
+      return k.matches('[a-z0-9]{1,128}') && d.keys().hasOnly(['uid','email'])
+        && d.uid is string && d.uid.matches('[a-zA-Z0-9_-]{1,128}')
+        && d.email is string && d.email.size() <= 254
+        && getAfter(/databases/$(database)/documents/users/$(d.uid)).data.email == d.email;
+    }
 
     match /meta/setup {
-      allow read: if true;
-      allow create: if setupOpen();
+      allow get: if true;
+      allow create: if setupOpen() && request.resource.data.keys().hasOnly(['done','at'])
+        && request.resource.data.at is int;
     }
 
     // weid -> email (باش الدخول يخدم قبل تسجيل الدخول)
     match /logins/{k} {
-      allow read: if true;
-      allow create: if setupOpen() || isLeader();
-      allow update, delete: if isLeader();
+      allow get: if isLeader();
+      allow create: if (isLeader() || (setupOpen() && request.resource.data.uid == request.auth.uid))
+        && validLogin(k,request.resource.data);
+      allow update: if isLeader() && request.resource.data.uid == resource.data.uid
+        && validLogin(k,request.resource.data);
+      allow delete: if isLeader();
     }
 
     // الحسابات: القراءة للمسؤولين، والتعديل للرئيس فقط
     match /users/{uid} {
-      allow read: if isStaff() || (signedIn() && request.auth.uid == uid);
-      allow create: if (setupOpen() && request.auth.uid == uid && request.resource.data.role == 'leader') || isLeader();
-      allow update, delete: if isLeader();
+      allow get: if isLeader() || (signedIn() && request.auth.uid == uid);
+      allow list: if isLeader();
+      allow create: if validUser(request.resource.data) &&
+        ((setupOpen() && request.auth.uid == uid && request.resource.data.role == 'leader'
+          && request.resource.data.email == request.auth.token.email) ||
+         (isLeader() && request.resource.data.role == 'admin'));
+      allow update: if isLeader() && validUser(request.resource.data)
+        && request.resource.data.role == resource.data.role && request.resource.data.email == resource.data.email
+        && (request.auth.uid != uid || request.resource.data.get('perms',[]) == resource.data.get('perms',[]));
+      allow delete: if isLeader() && resource.data.role != 'leader';
     }
 
     // بيانات القبيلة: كل مفتاح يحتاج صلاحيته

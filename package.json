@@ -2,7 +2,13 @@
   "name": "soa-tribe",
   "private": true,
   "scripts": {
-    "test": "node tests/save.cjs && node tests/rotation.cjs && node tests/stealing.cjs",
+    "test": "node tests/accounts.cjs && node tests/save.cjs && node tests/rotation.cjs && node tests/stealing.cjs",
     "test:ui": "node tests/run.js"
+  },
+  "dependencies": {
+    "firebase-admin": "13.10.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2"
   }
 }

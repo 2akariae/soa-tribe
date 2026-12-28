@@ -17,5 +17,21 @@ vm.runInNewContext(source.replace(/^import [^;]+;/gm,""),env);
   assert.deepEqual(writes.map(([p,v,...rest])=>[p.parts,v,...rest]),[
     [["activity","week","a.1"],22],[["activity","week","b"],null]
   ]);
-  console.log("PASS Firebase module startup and isolated member edits");
+  await env.window.FB.save({activity:{}},base);
+  assert.equal(writes[2].length,4);
+  assert.deepEqual(writes[2][0].parts,["activity","week","a.1"]);
+  await assert.rejects(env.window.FB.save({activity:{}}),/baseline/);
+  const retry=vm.runInNewContext(fs.readFileSync(require.resolve("../app.js"),"utf8")+"\n;retryPatch",{
+    window:{addEventListener(){}},React:{createContext(){}},setTimeout(){},
+    document:{addEventListener(){},documentElement:{classList:{add(){}}}}
+  });
+  const job={before:{...base,audit:[]},patch:{activity:{week:{"a.1":22,b:30}},audit:[{id:"mine"}]}};
+  const live={activity:{week:{"a.1":20,b:42,c:5}},audit:[{id:"other"}]};
+  const result=retry(live,job);
+  assert.deepEqual(structuredClone(result),{activity:{week:{"a.1":22,b:42,c:5}},audit:[{id:"mine"},{id:"other"}]});
+  assert.deepEqual(structuredClone(retry(result,job)),{});
+  live.activity.week["a.1"]=50;
+  assert.equal(retry(live,job),null);
+  assert.equal(live.activity.week.b,42);
+  console.log("PASS startup, isolated member edits, conflict and idempotent retry");
 })();

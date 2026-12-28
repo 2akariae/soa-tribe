@@ -1,6 +1,6 @@
 // Firebase (ES module via CDN, bla bundler). Kay-exposi window.FB l app.js
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword }
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, deleteUser as removeNewUser, initializeAuth, inMemoryPersistence }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, FieldPath, deleteField, updateDoc, onSnapshot, writeBatch, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -19,26 +19,49 @@ const SETUP_DOC = doc(fs, "meta", "setup");
 function turnView(members, rotation) {
   const byId = new Map(members.map(m => [m.id, m]));
   const rows = (rotation.queue || []).map(id => byId.get(id)).filter(Boolean);
-  const names = rows.map(m => rows.some(other => other !== m && other.name === m.name)
+  const counts=new Map();
+  for(const row of rows)counts.set(row.name,(counts.get(row.name)||0)+1);
+  const names = rows.map(m => counts.get(m.name)>1
     ? m.name + " · …" + String(m.weid).slice(-3) : m.name);
   return { names, phase: names.length ? "running" : rotation.waiting ? "waiting" : "done",
     week: names.length ? rotation.week : "" };
 }
 const key = (weid) => String(weid || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const rand = () => Math.random().toString(36).slice(2, 8);
+const rand = () => crypto.randomUUID().replaceAll("-","");
 const mkEmail = (weid) => `${key(weid)}-${rand()}@soa.app`;
 
 // compte jdid bla ma ytbdl session dyal l leader (app tanya)
-async function createAuthUser(email, password) {
+async function createAuthUser(email, password, register) {
   const sec = initializeApp(firebaseConfig, "sec-" + rand());
-  const sa = getAuth(sec);
+  const sa = initializeAuth(sec,{persistence:inMemoryPersistence});
   try {
     const cred = await createUserWithEmailAndPassword(sa, email, password);
-    return cred.user.uid;
+    try {
+      await register(cred.user.uid);
+    } catch(error) {
+      // Only compensate a definite rejection, never an ambiguous network timeout.
+      if(error.code==="permission-denied" || error.code==="already-exists")
+        await removeNewUser(cred.user).catch(()=>{});
+      throw error;
+    }
   } finally {
     try { await signOut(sa); } catch (e) {}
     await deleteApp(sec);
   }
+}
+
+async function accountRequest(action,body){
+  const headers={"Content-Type":"application/json"};
+  if(action!=="login")headers.Authorization="Bearer "+await auth.currentUser.getIdToken();
+  let response;
+  try{
+    response=await fetch("/api/accounts",{method:"POST",headers,redirect:"error",cache:"no-store",
+      body:JSON.stringify({action,...body})});
+  }catch{throw {code:"unavailable"};}
+  if(response.status===401)throw {code:"auth/invalid-credential"};
+  if(response.status===403)throw {code:"permission-denied"};
+  if(!response.ok || !response.headers.get("content-type")?.includes("application/json"))throw {code:"unavailable"};
+  return response.json();
 }
 
 const FB = {
@@ -57,9 +80,8 @@ const FB = {
   async signIn(weid, pw) {
     const k = key(weid);
     if (!k) throw new Error("bad-id");
-    const snap = await getDoc(doc(fs, "logins", k));
-    if (!snap.exists()) throw new Error("bad-id");
-    await signInWithEmailAndPassword(auth, snap.data().email, pw);
+    const {email}=await accountRequest("login",{key:k,password:pw});
+    await signInWithEmailAndPassword(auth,email,pw);
   },
 
   // awl compte (leader) + data lowla, f batch wa7d
@@ -84,23 +106,29 @@ const FB = {
     }, err);
   },
   watchUsers(cb, err) {
-    return onSnapshot(collection(fs, "users"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), err);
+    let stop;
+    const own=onSnapshot(doc(fs,"users",auth.currentUser.uid),snap=>{
+      if(snap.data()?.role==="leader"){
+        stop ??= onSnapshot(collection(fs,"users"),s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),err);
+      }else{
+        stop?.();stop=null;
+        cb(snap.exists()?[{...snap.data(),id:snap.id}]:[]);
+      }
+    },err);
+    return ()=>{own();stop?.();};
   },
   async save(patch, before) {
     // Independent member edits stay independent, including queued offline writes.
     const fields = [];
     for (const [section, next] of Object.entries(patch)) {
-      if (!before || !["activity","donations","stealing","attendance","gacha"].includes(section)) {
+      if (!before) throw new Error("Missing edit baseline");
+      if (!["activity","donations","stealing","attendance","gacha"].includes(section)) {
         fields.push(new FieldPath(section), next);
         continue;
       }
       const old = before[section] || {};
       for (const week of new Set([...Object.keys(old), ...Object.keys(next)])) {
-        if (!(week in next)) {
-          fields.push(new FieldPath(section,week), deleteField());
-          continue;
-        }
-        const from = old[week] || {}, to = next[week];
+        const from = old[week] || {}, to = next[week] || {};
         for (const id of new Set([...Object.keys(from), ...Object.keys(to)])) {
           if (JSON.stringify(from[id]) !== JSON.stringify(to[id]))
             fields.push(new FieldPath(section,week,id), to[id] === undefined ? deleteField() : to[id]);
@@ -115,7 +143,7 @@ const FB = {
       if(!latest.exists()) return false;
       const patch=build(latest.data());
       if(!patch) return false;
-      tx.update(DB_DOC,patch);
+      if(Object.keys(patch).length)tx.update(DB_DOC,patch);
       return true;
     });
   },
@@ -148,10 +176,11 @@ const FB = {
       if (!e.password) throw new Error("password required");
       if ((await getDoc(doc(fs, "logins", k))).exists()) throw new Error("\u0627\u0644\u0645\u0639\u0631\u0651\u0641 \u0645\u0633\u062C\u0651\u0644 \u0645\u0633\u0628\u0642\u0627\u064B");
       const email = mkEmail(e.weid);
-      const uid = await createAuthUser(email, e.password);
-      b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, perms: e.perms || [], email });
-      b.set(doc(fs, "logins", k), { email, uid });
-      await b.commit();
+      await createAuthUser(email,e.password,async uid=>{
+        b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, perms: e.perms || [], email });
+        b.set(doc(fs, "logins", k), { email, uid });
+        await b.commit();
+      });
       return;
     }
     const old = (await getDoc(doc(fs, "users", e.id))).data();
@@ -161,15 +190,11 @@ const FB = {
       if (ex.exists() && ex.data().uid !== e.id) throw new Error("\u0627\u0644\u0645\u0639\u0631\u0651\u0641 \u0645\u0633\u062C\u0651\u0644 \u0645\u0633\u0628\u0642\u0627\u064B");
     }
     const isSelf = auth.currentUser && auth.currentUser.uid === e.id;
-    let uid = e.id, email = old.email;
+    const uid = e.id, email = old.email;
     if (e.password && isSelf) {
       await updatePassword(auth.currentUser, e.password);
     } else if (e.password) {
-      // ma kaynach tari9a tbdl password dyal chi wa7d akhor mn l-client:
-      // kan-creew compte auth jdid w kan-7ydo l9dim mn users (bla data => bla wsul)
-      email = mkEmail(e.weid);
-      uid = await createAuthUser(email, e.password);
-      b.delete(doc(fs, "users", e.id));
+      await accountRequest("reset",{uid,password:e.password});
     }
     b.set(doc(fs, "users", uid), { name: e.name, weid: e.weid, role: e.role, perms: e.perms || [], email });
     if (oldKey !== k) b.delete(doc(fs, "logins", oldKey));
@@ -177,6 +202,8 @@ const FB = {
     await b.commit();
   },
   async deleteUser(u) {
+    if(u.role==="admin")return accountRequest("delete",{uid:u.id});
+    if(u.role==="leader" || u.id===auth.currentUser.uid)throw {code:"permission-denied"};
     const b = writeBatch(fs);
     b.delete(doc(fs, "users", u.id));
     b.delete(doc(fs, "logins", key(u.weid)));
