@@ -1,9 +1,13 @@
 // cd tests && npm i react@18.3.1 react-dom@18.3.1 playwright && node run.js
-const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/playwright-core' : 'playwright'); const path = require('path'); const fs = require('fs');
 (async () => {
-  const b = await chromium.launch(); const errs = []; let fails = 0;
+  const b = await chromium.launch(process.env.SOA_LOCAL ? {channel:"chrome"} : {}); const errs = []; let fails = 0;
+  async function libraries(p){
+    if(process.env.SOA_LOCAL) await p.route("**/tests/node_modules/**",r=>r.fulfill({path:path.resolve(__dirname,"../.private/node_modules",r.request().url().split("/node_modules/")[1])}));
+  }
   const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
   const intro = await b.newPage({viewport:{width:390,height:800}});
+  await libraries(intro);
   await intro.route('**/tests/logo-emblem.webp', route=>route.fulfill({path:path.resolve(__dirname,'../logo-emblem.webp'),contentType:'image/webp'}));
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
   await intro.waitForSelector('.gate-playing');
@@ -28,6 +32,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await intro.close();
   const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
     p.on('pageerror', e => errs.push(m + ': ' + e.message));
+    await libraries(p);
     await p.goto('file://' + path.resolve(__dirname, 'index.html') + '#' + m);
     await p.waitForSelector('.splash', { timeout: 5000 }).catch(() => {});
     ok(await p.locator('.gate-frame .gate-leaf').count() === 2, 'both gate leaves mounted');
@@ -94,6 +99,28 @@ const { chromium } = require('playwright'); const path = require('path'); const 
       && !document.querySelector('svg[data-icon="HelpCircle"]');
   });
   ok(await iconsVisible(), 'home icons rendered without Lucide global');
+  await p.locator('.tools-v4 button').nth(1).click();
+  const png = p.waitForEvent('download');
+  await p.locator('.sheet .btn-gold').click();
+  ok((await png).suggestedFilename()==='SOA-report.png','monthly image export');
+  await p.locator('.sheet .close-action').click();
+  await p.locator('.tools-v4 button').nth(2).click();
+  await p.locator('.sheet select').first().selectOption({index:1});
+  await p.locator('.sheet select').last().selectOption({index:2});
+  ok(await p.locator('.trend-v4 i').count()===16,'two eight-week histories');
+  await p.locator('.sheet .close-action').click();
+  await p.locator('.nav-btn').nth(3).click();
+  await p.locator('.panel-v4 summary').first().click();
+  await p.locator('.bulk-v4 input').first().check();
+  await p.locator('.bulk-v4 input').nth(1).check();
+  await p.locator('.panel-v4 .input').fill('1777');
+  await p.locator('.panel-v4 .btn').click();
+  ok(await p.locator('[id^="ap-"]').evaluateAll(els=>els.filter(e=>e.value==='1777').length===2),'bulk draft');
+  await p.reload();
+  await p.locator('.nav-btn').nth(3).click();
+  ok(await p.locator('[id^="ap-"]').evaluateAll(els=>els.filter(e=>e.value==='1777').length===2),'draft after reload');
+  await p.locator('.savebar .btn:not(.btn-gold)').first().click();
+  await p.locator('.nav-btn').first().click();
   await p.click('.density');
   ok(await p.locator('.compact .mcard').count() === 4, 'compact view');
   await p.click('.density');

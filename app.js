@@ -241,7 +241,7 @@ function haptic(pattern = 12) {
   try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
 }
 function flashReaper() {
-  if (typeof document === "undefined" || !document.body.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (typeof document === "undefined" || !document.body.animate || calmMotion() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   // Let one continuous pass finish even when tabs change rapidly.
   if (document.querySelector(".reaper-flash")) return;
   const wrap = document.createElement("div");
@@ -270,7 +270,7 @@ function flashReaper() {
   fade.onfinish = fade.oncancel = () => wrap.remove();
 }
 function burstParticles(el, tone = "platinum") {
-  if (typeof document === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (typeof document === "undefined" || calmMotion() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
   const cx = r ? r.left + r.width / 2 : window.innerWidth / 2;
   const cy = r ? r.top + r.height / 2 : window.innerHeight * 0.35;
@@ -313,7 +313,7 @@ function AnimatedNum({ value }) {
     const from = prev.current;
     prev.current = target;
     if (from === target) return;
-    if (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (calmMotion() || typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setShown(target);
       return;
     }
@@ -528,7 +528,7 @@ function Sheet({ title, onClose, children, back, viewId }) {
     downOnBackdrop.current = e.target === e.currentTarget;
   }, onClick: (e) => {
     if (e.target === e.currentTarget && downOnBackdrop.current) onClose();
-  } }, h("div", { className: "sheet", ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (e) => e.stopPropagation() }, h("div", { className: "sheet-head" }, h("button", { type: "button", className: "icon-btn back-action sheet-back", onClick: back || onClose, "aria-label": "\u0631\u062C\u0648\u0639" }, h(Icon, { n: "ArrowRight", size: 23, sw: 2.2 })), h("h2", { className: "sheet-title" }, title), h("button", { type: "button", className: "icon-btn close-action", onClick: onClose, "aria-label": "\u0625\u063A\u0644\u0627\u0642" }, h(Icon, { n: "X" }))), h("div", { className: "sheet-body" }, children))), document.body);
+  } }, h("div", { className: "sheet", ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (e) => e.stopPropagation() }, h("div", { className: "sheet-head", ...swipe(onClose,true) }, h("button", { type: "button", className: "icon-btn back-action sheet-back", onClick: back || onClose, "aria-label": "\u0631\u062C\u0648\u0639" }, h(Icon, { n: "ArrowRight", size: 23, sw: 2.2 })), h("h2", { className: "sheet-title" }, title), h("button", { type: "button", className: "icon-btn close-action", onClick: onClose, "aria-label": "\u0625\u063A\u0644\u0627\u0642" }, h(Icon, { n: "X" }))), h("div", { className: "sheet-body" }, children))), document.body);
 }
 function OptionsPopup({ title, icon = "List", children }) {
   const [open, setOpen] = useState(false);
@@ -589,7 +589,7 @@ function DayNav({ day, setDay }) {
 }
 function WeekNav({ wk, setWk }) {
   const cur = currentWeekKey();
-  return /* @__PURE__ */ React.createElement("div", { className: "daynav" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", "aria-label": "الأسبوع السابق", onClick: () => setWk(addDays(wk, -7)) }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })), /* @__PURE__ */ React.createElement("div", { className: "daynav-mid" }, /* @__PURE__ */ React.createElement("strong", null, wk === cur ? "الأسبوع الحالي" : "أسبوع سابق"), /* @__PURE__ */ React.createElement("span", null, fmtShort(wk), " 21:00 – ", fmtShort(addDays(wk, 7)), " 21:00")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", "aria-label": "الأسبوع التالي", disabled: wk >= cur, onClick: () => setWk(addDays(wk, 7)) }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft" })));
+  return /* @__PURE__ */ React.createElement("div", { className: "daynav", ...swipe(x=>{if(x<0||wk<cur)setWk(addDays(wk,x<0?-7:7));}) }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", "aria-label": "الأسبوع السابق", onClick: () => setWk(addDays(wk, -7)) }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronRight" })), /* @__PURE__ */ React.createElement("div", { className: "daynav-mid" }, /* @__PURE__ */ React.createElement("strong", null, wk === cur ? "الأسبوع الحالي" : "أسبوع سابق"), /* @__PURE__ */ React.createElement("span", null, fmtShort(wk), " 21:00 – ", fmtShort(addDays(wk, 7)), " 21:00")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", "aria-label": "الأسبوع التالي", disabled: wk >= cur, onClick: () => setWk(addDays(wk, 7)) }, /* @__PURE__ */ React.createElement(Icon, { n: "ChevronLeft" })));
 }
 function SaveBar({ count, onSave, onCancel, label }) {
   const shown = count > 0;
@@ -607,8 +607,10 @@ function SaveBar({ count, onSave, onCancel, label }) {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "savebar-spacer", "aria-hidden": "true" }), /* @__PURE__ */ React.createElement("div", { className: "savebar-wrap gutter" }, /* @__PURE__ */ React.createElement("div", { className: "savebar col" }, /* @__PURE__ */ React.createElement("div", { className: "grow" }, count, " ", count === 1 ? "تعديل غير محفوظ" : "تعديلات غير محفوظة"), /* @__PURE__ */ React.createElement(Btn, { className: "btn-sm", onClick: onCancel }, "تراجع"), /* @__PURE__ */ React.createElement(Btn, { kind: "gold", className: "btn-sm", icon: "Check", onClick: onSave }, label))));
 }
 function useDraft(src, key, section) {
-  const { drafts, db } = useApp();
+  const { drafts, db, me } = useApp();
   const cacheKey = section && section + ":" + key;
+  const storeKey=cacheKey && me.id+":"+cacheKey;
+  if(cacheKey && !drafts.current.has(cacheKey)) drafts.current.set(cacheKey,sessionValue(storeKey,{}));
   const [local, setLocal] = useState({});
   const base = (id) => src[id] === void 0 ? "" : String(src[id]);
   // Only resume weekly edits if the saved values still match what the editor saw.
@@ -626,10 +628,12 @@ function useDraft(src, key, section) {
     if (v === base(id)) delete saved[id];
     else saved[id] = { base: base(id), value: v };
     drafts.current.set(cacheKey, saved);
+    remember(storeKey,saved);
     setLocal({});
   };
   const reset = () => {
     if (cacheKey) drafts.current.delete(cacheKey);
+    if(cacheKey) remember(storeKey,null);
     setLocal({});
   };
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
@@ -640,12 +644,13 @@ function Splash({ onDone }) {
   const [ready, setReady] = useState(false);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
   const finish = () => {
+    remember("intro",true);
     document.documentElement.classList.remove("booting");
     onDone();
   };
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches) { finish(); return; }
+    if (motion.matches || calmMotion() || sessionValue("intro",false)) { finish(); return; }
     let cancelled = false;
     const photo = new Image();
     photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
@@ -692,7 +697,7 @@ function useClickFeedback() {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const feedback = e => {
       const button = e.target.closest?.("button:enabled, [role='button']:not([aria-disabled='true']), .mcard, .chest-card, .menu-item");
-      if (!button || reduced.matches || !button.animate) return;
+      if (!button || calmMotion() || reduced.matches || !button.animate) return;
       const rect = button.getBoundingClientRect();
       const x = e.detail ? e.clientX : rect.left + rect.width / 2;
       const y = e.detail ? e.clientY : rect.top + rect.height / 2;
@@ -900,7 +905,9 @@ function OwnerPicker({ member, members, save }) {
       (!member.fake || member.ownerId) && h(Btn, {icon:"UserX", onClick:()=>save(null)}, member.fake ? "إلغاء الربط فقط" : "تحديد صاحب الحساب لاحقاً"));
 }
 function GlobalSearch({ close, openMember }) {
-  const { db } = useApp();
+  const { db, me } = useApp();
+  const recentKey="recent:"+me.id;
+  const [recent,updateRecent]=useState(()=>sessionValue(recentKey,[]));
   const [q,setQ] = useState("");
   const [detail,setDetail] = useState(null);
   const [limit,setLimit] = useState(24);
@@ -927,10 +934,11 @@ function GlobalSearch({ close, openMember }) {
       h("h3",null,detail.name),detail.extra.map((s,i)=>s && h("p",{key:i,dir:"auto"},s))) :
     h(React.Fragment,null,
       h(SearchBox,{id:"global-query",value:q,onChange:v=>{setQ(v);setLimit(24);},placeholder:"اسم أو معرّف أو عنوان فعالية"}),
+      !query && recent.length>0 && h("div",{className:"chips"},recent.map(s=>h("button",{key:s,className:"chip",onClick:()=>setQ(s)},s)),h(Btn,{onClick:()=>{remember(recentKey,null);updateRecent([]);}},"مسح")),
       h("small",{className:"sub",role:"status"},query ? results.length+" نتيجة" : "الأعضاء · قائمة الطرد · الفعاليات"),
       h("div",{className:"search-results"},results.slice(0,limit).map(r=>
         h("button",{key:r.icon+r.item.id,className:"pick-item",type:"button",
-          onClick:()=>r.icon==="Users" ? openMember(r.item.id) : setDetail(r)},
+          onClick:()=>{remember(recentKey,[q,...recent.filter(s=>s!==q)].slice(0,4));return r.icon==="Users" ? openMember(r.item.id) : setDetail(r)}},
           h(Icon,{n:r.icon,size:18}),h("span",{className:"pick-label"},h("bdi",null,r.name),
             h("small",null,r.category," · ",r.extra[0])),h(Icon,{n:"ChevronLeft",size:16})))),
       results.length>limit && h(Btn,{onClick:()=>setLimit(limit+24)},"عرض المزيد")));
@@ -1348,6 +1356,7 @@ function MemberSheet({ id, onClose }) {
           pts !== undefined && !low && !m.fake && !m.excused && h(Badge, { tone: "ok" }, "نشط"))),
       validId(m.weid) ? h("button", { type: "button", className: "copy-id", "aria-label": "نسخ المعرّف " + m.weid,
         onClick: () => copyText(m.weid, notify) }, h(Icon, { n: "Copy", size: 16 }), h(IdText, { id: m.weid })) : h(IdText, { id: m.weid })),
+    h(Trend,{member:m,wk}),
     (canReset || (canEdit && !isL)) && h("div", {className:"profile-management"},
       canEdit && !isL && h(Btn, { kind:"danger", icon:"Ban", "aria-haspopup":"dialog", onClick:()=>{setKickReason(""); setMode("kick");} }, "طرد العضو"),
       h(Btn, { icon:"List", "aria-haspopup":"dialog", onClick:()=>setMode("manage") }, canReset && canEdit && !isL ? "التصفير والحذف" : canReset ? "تصفير السرقات" : "حذف التسجيل")),
@@ -1407,6 +1416,7 @@ function MemberCard({ row, low, onOpen, podium }) {
 }
 
 function Home({ openMember, go, view }) {
+  const roster=useRosterMotion();
   const { db, me, mutate, notify } = useApp();
   const [wk, setWeek] = useState(() => currentWeekKey());
   const [q, setQ] = useState(view.current.q || "");
@@ -1485,6 +1495,7 @@ function Home({ openMember, go, view }) {
         metric("Swords", "السرقات", stealToday, () => go("steal")),
         metric("Package", "الصناديق", chestsWeek, () => go("chests")),
         metric("AlertTriangle", "تحت " + THRESHOLD, counts.warn, () => filter("warn")))),
+    h(CommandCenter,{wk,rows,go,openMember}),
     h(Alerts, { go: key => key === "bad" ? filter("bad") : go(key) }),
     db.demo ? h("div", { className: "note gold" }, h(Icon, { n: "Info", size: 20 }), h("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? h("div", { style: { marginTop: 8 } }, h(Btn, { className:"btn-sm", icon:"Trash2", onClick:()=>setAskClear(true) }, "مسح البيانات التجريبية"),
       askClear && h(Sheet, { title:"مسح البيانات التجريبية", onClose:()=>setAskClear(false) },
@@ -1515,7 +1526,7 @@ function Home({ openMember, go, view }) {
           h("option", { value: "act_asc" }, "الأقل نشاطاً"))),
       h("button", { type: "button", className: "icon-btn density", "aria-label": "عرض مختصر",
         "aria-pressed": compact, onClick: () => setCompact(!compact) }, h(Icon, { n: compact ? "LayoutGrid" : "List" }))),
-    shown.length ? h("div", { className: "roster-grid" + (compact ? " compact" : "") },
+    shown.length ? h("div", { ref:roster, className: "roster-grid" + (compact ? " compact" : "") },
       shown.map((row, idx) => h(MemberCard, {
         key: row.m.id, row, low: low(row), onOpen: openMember,
         podium: sortBy === "act_desc" && ff === "all" && !q.trim() && row.pts !== null && idx < 3 ? idx + 1 : 0
@@ -2253,7 +2264,7 @@ function ActivityPage() {
       addDays(wk,7)<=cw && h(ConfirmBtn,{icon:"RotateCw",label:"إلى الأسبوع التالي · "+fmtShort(addDays(wk,7)),onConfirm:()=>{moveAct(1);close();}}))) : null, /* @__PURE__ */ React.createElement(SearchBox, { id: "act-search", value: q, onChange: setQ }), /* @__PURE__ */ React.createElement("div", { className: "chips" },
     [["all", "الكل", members.length], ["low", `تحت ${THRESHOLD}`, lowN], ["missing", "غير مسجّل", missingN]].map(([k, l, n]) =>
       h("button", { type: "button", key: k, className: `chip ${actFlt === k ? "on" : ""}`, onClick: () => setActFlt(k) }, l, h("b", null, n))),
-    lowN ? h("button", { type: "button", className: "chip", onClick: copyLate }, h(Icon, { n: "Copy", size: 14 }), "نسخ المتأخرين") : null), members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Activity", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : shown.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, shown.map((m) => {
+    lowN ? h("button", { type: "button", className: "chip", onClick: copyLate }, h(Icon, { n: "Copy", size: 14 }), "نسخ المتأخرين") : null), edit && shown.length>0 && h(BulkPoints,{key:wk,rows:shown,draft:dr}), members.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Activity", title: "لا يوجد أعضاء", text: "سجّل الأعضاء أولاً ليظهروا هنا." }) : shown.length === 0 ? /* @__PURE__ */ React.createElement(Empty, { icon: "Search", title: "لا نتائج" }) : /* @__PURE__ */ React.createElement("div", { className: "card card-flush divide" }, shown.map((m) => {
     const p = pts(m.id);
     const isLow = lowActivity(m, p);
     return /* @__PURE__ */ React.createElement("div", { key: m.id, className: `list-row ${isLow ? "low" : ""}` }, /* @__PURE__ */ React.createElement("div", { className: "lr-main" }, /* @__PURE__ */ React.createElement("div", { className: "lr-name" }, m.name), /* @__PURE__ */ React.createElement("div", { className: "lr-sub" }, m.fake ? "حساب وهمي" : m.excused ? "إجازة" : isLow ? /* @__PURE__ */ React.createElement("span", { className: "t-danger" }, "ناقص ", nf(THRESHOLD - p), " عن الحد") : p === null ? "لم يُسجَّل" : /* @__PURE__ */ React.createElement("span", { className: "t-ok" }, "ضمن الحد"))), isLow ? /* @__PURE__ */ React.createElement(Badge, { tone: "danger", icon: "AlertTriangle" }, "تحذير") : null, edit ? /* @__PURE__ */ React.createElement("input", { id: `ap-${m.id}`, className: "input num-input", inputMode: "numeric", "aria-label": `نقاط ${m.name}`, placeholder: "0", value: dr.val(m.id), onChange: (e) => dr.set(m.id, digitsOnly(e.target.value).slice(0, 5)) }) : /* @__PURE__ */ React.createElement("strong", { className: "mono", style: { fontSize: 17 } }, p === null ? "—" : nf(p)), h("button", { type: "button", className: "icon-btn bordered", "aria-label": `إنذار ${m.name}`, onClick: () => setWarnFor(m) }, /* @__PURE__ */ React.createElement(Icon, { n: "ShieldAlert", size: 18, className: isLow ? "t-danger" : "t-mute" })));
@@ -2860,7 +2871,7 @@ function App() {
       if (pendingSaves.current === 0) failedSave.current = false;
       pendingSaves.current += 1;
       setSaveState("saving");
-      FB.save(patch).then(() => {
+      FB.save(patch,prev).then(() => {
         if(undoLabel) offerUndo(prev,patch,undoLabel);
         if (failedPatch.current) failedPatch.current = null;
       }).catch((e) => {
@@ -2947,6 +2958,7 @@ function App() {
     }
   };
   const onLogout = () => {
+    if(me?.id) clearSessionEdits(me.id);
     directory.current = {};
     FB.signOut();
     navHistory.current = [];
@@ -2963,7 +2975,7 @@ function App() {
   const goTab = (k) => {
     if (!NAV.some(n => n.k === k)) return goSub(k);
     if (k === tab && !sub) {
-      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      window.scrollTo({ top: 0, behavior: calmMotion() || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       return;
     }
     const pos = key=>NAV.findIndex(n=>n.k===key);

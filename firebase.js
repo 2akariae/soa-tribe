@@ -1,8 +1,8 @@
 // Firebase (ES module via CDN, bla bundler). Kay-exposi window.FB l app.js
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch, runTransaction }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, FieldPath, deleteField, updateDoc, onSnapshot, writeBatch, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import {firebaseConfig} from "./firebase-config.js";
@@ -37,6 +37,7 @@ async function createAuthUser(email, password) {
     return cred.user.uid;
   } finally {
     try { await signOut(sa); } catch (e) {}
+    await deleteApp(sec);
   }
 }
 
@@ -85,7 +86,29 @@ const FB = {
   watchUsers(cb, err) {
     return onSnapshot(collection(fs, "users"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), err);
   },
-  save(patch) { return updateDoc(DB_DOC, patch); },
+  async save(patch, before) {
+    // Independent member edits stay independent, including queued offline writes.
+    const fields = [];
+    for (const [section, next] of Object.entries(patch)) {
+      if (!before || !["activity","donations","stealing","attendance","gacha"].includes(section)) {
+        fields.push(new FieldPath(section), next);
+        continue;
+      }
+      const old = before[section] || {};
+      for (const week of new Set([...Object.keys(old), ...Object.keys(next)])) {
+        if (!(week in next)) {
+          fields.push(new FieldPath(section,week), deleteField());
+          continue;
+        }
+        const from = old[week] || {}, to = next[week];
+        for (const id of new Set([...Object.keys(from), ...Object.keys(to)])) {
+          if (JSON.stringify(from[id]) !== JSON.stringify(to[id]))
+            fields.push(new FieldPath(section,week,id), to[id] === undefined ? deleteField() : to[id]);
+        }
+      }
+    }
+    if (fields.length) await updateDoc(DB_DOC, ...fields);
+  },
   restoreChange(build) {
     return runTransaction(fs,async tx=>{
       const latest=await tx.get(DB_DOC);
@@ -119,6 +142,7 @@ const FB = {
   // leader: ncreer / n3dl compte
   async saveUser(e) {
     const k = key(e.weid);
+    if (!k || !e.name?.trim()) throw new Error("بيانات غير صالحة");
     const b = writeBatch(fs);
     if (!e.id) {
       if (!e.password) throw new Error("password required");

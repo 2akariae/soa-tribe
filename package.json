@@ -1,0 +1,8 @@
+{
+  "name": "soa-tribe",
+  "private": true,
+  "scripts": {
+    "test": "node tests/save.cjs && node tests/rotation.cjs && node tests/stealing.cjs",
+    "test:ui": "node tests/run.js"
+  }
+}
