@@ -735,7 +735,7 @@ function useClickFeedback() {
   }, []);
 }
 function AuthShell({ sub, children }) {
-  return /* @__PURE__ */ React.createElement("div", { className: "login gutter" }, /* @__PURE__ */ React.createElement("div", { className: "col" }, /* @__PURE__ */ React.createElement("div", { className: "login-logo" }, /* @__PURE__ */ React.createElement(Logo, { size: 100 }), React.createElement("strong", { className:"auth-mark", dir:"ltr" }, "SOA"), /* @__PURE__ */ React.createElement("div", { className: "disp gold-text", style: { fontSize: 30, fontWeight: 700, lineHeight: 1.2 } }, "أبناء الفوضى"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, sub)), children));
+  return /* @__PURE__ */ React.createElement("div", { className: "login gutter" }, h("soa-theme"), /* @__PURE__ */ React.createElement("div", { className: "col" }, /* @__PURE__ */ React.createElement("div", { className: "login-logo" }, /* @__PURE__ */ React.createElement(Logo, { size: 100 }), React.createElement("strong", { className:"auth-mark", dir:"ltr" }, "SOA"), /* @__PURE__ */ React.createElement("div", { className: "disp gold-text", style: { fontSize: 30, fontWeight: 700, lineHeight: 1.2 } }, "أبناء الفوضى"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, sub)), children));
 }
 function PwInput({ id, value, onChange, show, setShow, placeholder = "••••••••", autoComplete = "off" }) {
   return /* @__PURE__ */ React.createElement("div", { className: "pw-wrap" }, /* @__PURE__ */ React.createElement("input", { id, className: "input", type: show ? "text" : "password", value, autoComplete, autoCapitalize: "off", onChange: (e) => onChange(e.target.value), onPaste: (e) => applyPastedText(e, (event) => onChange(event.target.value)), placeholder }), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", onClick: () => setShow((s) => !s), "aria-label": show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور" }, /* @__PURE__ */ React.createElement(Icon, { n: show ? "EyeOff" : "Eye", size: 20 })));
@@ -1377,7 +1377,7 @@ function MemberSheet({ id, onClose }) {
     canEdit && !isL && h(ConfirmBtn, { label:"حذف التسجيل (خطأ إدخال)", onConfirm:remove }));
   return h(Sheet, { title: "بطاقة العضو", onClose, back:previous, viewId:m.id },
     h("div", { className: "profile-lead" },
-      h("div", { className: "avatar soa-avatar" }, h(Logo, { size: 42 })),
+      h(MemberSeal,{m}),
       h("div", { className: "flex-fill" },
         h("bdi", { className: "profile-name" }, m.name),
         h("div", { className: "member-badges" },
@@ -1423,6 +1423,12 @@ function MemberSheet({ id, onClose }) {
       canEdit && !isL && !linked.length && h(Btn, { icon: "UserX", onClick: () => m.fake ? setFake(false) : setMode("owner") }, m.fake ? "إزالة وسم الوهمي" : "وسم حساب وهمي")),
     warns.length ? h("div", null, h("h3", { className: "h-sec", style: { fontSize: 15, marginBottom: 6 } }, "سجل الإنذارات"), h("div", { className: "card card-flush divide" }, warns.slice(0, 5).map((w) => h("div", { key: w.id, className: "list-row" }, h("div", { className: "lr-main" }, h("div", { className: "lr-name", style: { whiteSpace: "normal" } }, w.reason), h("div", { className: "lr-sub" }, fmtFull(w.date), " · بواسطة ", w.by)))))) : null);
 }
+function MemberSeal({m,podium}){
+  const letters=String(m.name||"").trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join("");
+  return h("span",{className:"avatar soa-avatar seal", "aria-hidden":true,
+    style:{"--seal-hue":(String(m.id).split("").reduce((v,c)=>(v*31+c.charCodeAt(0))%360,0))}},
+    podium ? h("b",{className:"podium-num"},podium) : m.leader ? h(Icon,{n:"Crown",size:21}) : letters||"·");
+}
 function MemberCard({ row, low, onOpen, podium }) {
   const { m, pts, steal, warns } = row;
   const mark = m.leader ? "Crown" : m.rank === "عضو" ? null : "Shield";
@@ -1433,8 +1439,7 @@ function MemberCard({ row, low, onOpen, podium }) {
   return h("button", { type: "button", className: "mcard" + (low ? " low" : "") + (m.leader ? " chief" : "") + (podium ? " podium podium-" + podium : ""),
     onClick: () => onOpen(m.id), "aria-haspopup": "dialog" },
     h("span", { className: "person" },
-      h("span", { className: "avatar soa-avatar", "aria-hidden": true },
-        podium ? h("b", { className: "podium-num" }, podium) : h(Logo, { size: 34 })),
+      h(MemberSeal,{m,podium}),
       h("span", { className: "person-text" },
         h("bdi", { className: "mc-name" }, m.name),
         m.fake && h("small", {className:"owner-label t-gold"}, row.owner ? h(React.Fragment, null, "الأصلي · ", h("bdi", null, row.owner.name), " · ", h("bdi", null, row.owner.weid)) : "الحساب الأصلي غير محدد"),
@@ -1450,6 +1455,7 @@ function MemberCard({ row, low, onOpen, podium }) {
 
 function Home({ openMember, go, view }) {
   const roster=useRosterMotion();
+  const [folded,fold]=useState(()=>sessionValue("summary-folded",false));
   const { db, me, mutate, notify } = useApp();
   const [wk, setWeek] = useState(() => currentWeekKey());
   const [q, setQ] = useState(view.current.q || "");
@@ -1516,19 +1522,21 @@ function Home({ openMember, go, view }) {
   const filters = [["all","الكل"], ["staff","الإدارة"], ["active","نشط"], ["warn","تحذير"], ["fake","وهمي"]];
   if (counts.bad) filters.push(["bad", "معرّف تالف"]);
   return h(React.Fragment, null,
+    h("div",{className:"atlas-board"+(folded?" folded":"")},
     h("section", { className: "overview", "aria-label": "ملخص القبيلة" },
       h("div", { className:"week-summary" },
         h("div", { className: "overview-head" },
-          h("div", null, h("h2", null, "ملخص الأسبوع"),
+          h("div", null, h("h2", null, h("button",{type:"button",className:"fold-summary","aria-expanded":!folded,
+            onClick:()=>{remember("summary-folded",!folded);fold(!folded);}},"ملخص الأسبوع",h(Icon,{n:"ChevronDown",size:18}))),
             h("div", { className:"period" }, h(Icon, { n:"CalendarDays", size:14 }), fmtShort(wk), " – ", fmtShort(addDays(wk,7)))),
-          h("div", { className:"crest", "aria-hidden":true }, h("span", { dir:"ltr" }, "SOA"))),
+          h("div", { className:"crest", "aria-hidden":true }, h("span", { dir:"ltr" }, "S O A"))),
         h(WeekTimer, { wk, onWeekChange:setWeek })),
       h("div", { className: "metrics" },
         metric("Users", "الأعضاء", counts.all, () => filter("all")),
         metric("Swords", "السرقات", stealToday, () => go("steal")),
         metric("Package", "الصناديق", chestsWeek, () => go("chests")),
         metric("AlertTriangle", "تحت " + THRESHOLD, counts.warn, () => filter("warn")))),
-    h(CommandCenter,{wk,rows,go,openMember}),
+    h(CommandCenter,{wk,rows,go,openMember})),
     h(Alerts, { go: key => key === "bad" ? filter("bad") : go(key) }),
     db.demo ? h("div", { className: "note gold" }, h(Icon, { n: "Info", size: 20 }), h("div", { style: { flex: 1 } }, "بيانات تجريبية للمعاينة. ", can.leader(me) ? "امسحها عند البدء بالبيانات الفعلية." : "يمسحها الرئيس عند البدء.", can.leader(me) ? h("div", { style: { marginTop: 8 } }, h(Btn, { className:"btn-sm", icon:"Trash2", onClick:()=>setAskClear(true) }, "مسح البيانات التجريبية"),
       askClear && h(Sheet, { title:"مسح البيانات التجريبية", onClose:()=>setAskClear(false) },
@@ -3088,6 +3096,7 @@ function App() {
           h("div", { className: "header-meta" }, h("span", { className: "header-sub" }, "SOA"),
             h("span", { className: "sync-state " + (!online ? "is-offline" : "is-" + saveState), role: "status" },
               h("i", { "aria-hidden": true }), sync))),
+        h("soa-theme"),
         h("button",{type:"button",className:"icon-btn global-search","aria-label":"البحث الشامل","aria-haspopup":"dialog",onClick:()=>setSearchOpen(true)},h(Icon,{n:"Search",size:20})),
         h("div", { className: "role-chip", title:R(me.role).label }, h(Icon, { n: R(me.role).icon, size: 16 }), R(me.role).label))),
     h("main", { className: "main gutter col", key: page, "data-page": page, style:{"--origin":direction.current*16+"px"} },
