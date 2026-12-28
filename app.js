@@ -639,7 +639,7 @@ function useDraft(src, key, section) {
   const dirty = Object.keys(d).filter((id) => d[id] !== base(id));
   return { d, val, set, dirty, reset };
 }
-function Splash({ onDone, replay }) {
+function Splash({ onDone }) {
   const sound = React.useRef(null);
   const [audible, setAudible] = useState(false);
   function toggleSound() {
@@ -653,13 +653,12 @@ function Splash({ onDone, replay }) {
   const [ready, setReady] = useState(false);
   const base = document.querySelector('link[href$="style.css"]')?.href || document.baseURI;
   const finish = () => {
-    remember("intro",true);
     document.documentElement.classList.remove("booting");
     onDone();
   };
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches || calmMotion() || (!replay && sessionValue("intro",false))) { finish(); return; }
+    if (motion.matches || calmMotion()) { finish(); return; }
     let cancelled = false;
     const photo = new Image();
     photo.src = new URL("assets/old-wooden-gate.jpg", base).href;
@@ -3144,11 +3143,11 @@ function Root() {
   useClickFeedback();
   const [splash, setSplash] = useState(true);
   useEffect(() => {
-    const replay = () => setSplash("replay");
+    const replay = () => setSplash(true);
     window.addEventListener("soa-replay",replay);
     return () => window.removeEventListener("soa-replay",replay);
   }, []);
-  return React.createElement(React.Fragment, null, React.createElement(App, null), splash ? React.createElement(Splash, { replay:splash==="replay", onDone: () => setSplash(false) }) : null);
+  return React.createElement(React.Fragment, null, React.createElement(App, null), splash ? React.createElement(Splash, { onDone: () => setSplash(false) }) : null);
 }
 document.addEventListener("pointerdown", (e) => { window.__lastTap = e.target && e.target.closest ? (e.target.closest("button,.list-row,input,label") || e.target) : null; }, true);
 document.documentElement.classList.add("booting");

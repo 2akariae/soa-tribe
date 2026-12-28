@@ -19,6 +19,10 @@ const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/p
   ok(await intro.locator('.gate-brand img').evaluate(img=>img.naturalWidth>0),'emblem emerges from darkness');
   await intro.waitForSelector('.splash',{state:'detached',timeout:10000});
   ok(await intro.locator('html.booting,.night-stage').count()===0,'intro releases app');
+  await intro.reload();
+  await intro.waitForSelector('.gate-playing');
+  await intro.click('.splash-skip');
+  ok(await intro.locator('.splash').count()===0,'gate replays on refresh and remains skippable');
   const tabs = intro.locator('.nav-btn');
   await tabs.nth(1).click();
   const firstPass = await intro.locator(".reaper-flash").elementHandle();
