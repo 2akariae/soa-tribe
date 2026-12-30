@@ -211,7 +211,7 @@ const FB = {
   async deleteUser(u) {
     if(u.role==="admin")return accountRequest("delete",{uid:u.id});
     if(u.role==="leader" || u.id===auth.currentUser.uid)throw {code:"permission-denied"};
-    const b = writeBatch(fs);
+     const b = writeBatch(fs);
     b.delete(doc(fs, "users", u.id));
     b.delete(doc(fs, "logins", key(u.weid)));
     await b.commit();

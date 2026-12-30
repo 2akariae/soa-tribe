@@ -150,3 +150,116 @@ html[data-theme] .main .week-progress{padding:0 4px;background:none!important;bo
  .atlas-board .week-summary{background-size:100% 100%,auto 116%}
 }
 @media(max-width:355px){.sheet .profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---------- SOA Motion, Tabs & Tactile UI Polish ---------- */
+html[data-theme]{
+  --ease-spring:cubic-bezier(.22,1,.36,1);
+  --ease-press:cubic-bezier(.2,0,0,1);
+  --dur-fast:140ms;
+  --dur-med:240ms;
+  --dur-slow:340ms;
+}
+
+/* Smooth scrolling & calm scrollbars */
+html{scroll-behavior:smooth}
+.sheet-body,.turn-list{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+/* Clear, eye-friendly focus rings */
+html[data-theme] :is(button,a,input,select,textarea):focus-visible{
+  outline:2px solid var(--gold);
+  outline-offset:2px;
+}
+
+/* Navigation & sliding tab indicator */
+html[data-theme] .nav .nav-slider::before{
+  transition:transform var(--dur-slow) var(--ease-spring),width var(--dur-slow) var(--ease-spring),background var(--dur-med) ease;
+}
+html[data-theme] .nav .nav-btn{
+  transition:color var(--dur-med) ease,transform var(--dur-fast) var(--ease-press);
+}
+html[data-theme] .nav .nav-btn svg{
+  transition:transform var(--dur-med) var(--ease-spring),opacity var(--dur-med) ease;
+}
+html[data-theme] .nav .nav-btn:not(.on){opacity:.82}
+html[data-theme] .nav .nav-btn.on{opacity:1}
+html[data-theme] .nav .nav-btn.on svg{transform:translateY(-2px) scale(1.06)}
+html[data-theme] .nav .nav-btn.on span{font-weight:700}
+html[data-theme] .nav .nav-btn:active{transform:scale(.94)}
+
+/* Segmented tabs & filter chips */
+html[data-theme] :is(.chip,.seg button,.type-pick button,.sugg button,.turn-pill){
+  transition:background var(--dur-med) ease,color var(--dur-med) ease,border-color var(--dur-med) ease,transform var(--dur-fast) var(--ease-press),box-shadow var(--dur-med) ease;
+}
+html[data-theme] :is(.chip,.seg button,.type-pick button,.sugg button,.turn-pill):active{
+  transform:scale(.96);
+}
+html[data-theme] :is(.chip.on,.seg button.on,.turn-pill.on){
+  font-weight:700;
+}
+
+/* Tactile button & control reactions */
+html[data-theme] :is(.btn,.icon-btn,.theme-toggle,.tools-v4 button,.stepper .step,.metrics button){
+  transition:transform var(--dur-fast) var(--ease-press),background var(--dur-med) ease,border-color var(--dur-med) ease,box-shadow var(--dur-med) ease,filter var(--dur-fast) ease,opacity var(--dur-fast) ease;
+}
+html[data-theme] :is(.btn,.tools-v4 button,.metrics button):not(:disabled):active{
+  transform:scale(.97);
+}
+html[data-theme] :is(.icon-btn,.theme-toggle,.stepper .step):not(:disabled):active{
+  transform:scale(.92);
+}
+html[data-theme] .mcard,
+html[data-theme] .menu-item,
+html[data-theme] .turn-row,
+html[data-theme] .pick-item{
+  transition:background var(--dur-med) ease,border-color var(--dur-med) ease,box-shadow var(--dur-med) ease,transform var(--dur-fast) var(--ease-press);
+}
+html[data-theme] :is(.mcard,.menu-item,.turn-row,.pick-item):active{
+  transform:scale(.988);
+}
+
+/* Hover feedback (pointer devices only) */
+@media(hover:hover){
+  html[data-theme] .nav .nav-btn:not(.on):hover{opacity:1;color:var(--text)!important}
+  html[data-theme] :is(.btn,.chip,.seg button,.turn-pill):not(:disabled):hover{
+    border-color:var(--gold-lo)!important;
+  }
+  html[data-theme] :is(.btn-gold,.savebar .btn-gold,.turn-apply:not(:disabled)):hover{
+    filter:brightness(1.06);
+    box-shadow:0 6px 18px rgba(var(--accent-rgb),.26)!important;
+    transform:translateY(-1px);
+  }
+  html[data-theme] .tools-v4 button:hover{
+    border-color:var(--gold-lo);
+    transform:translateY(-1px);
+  }
+  html[data-theme] :is(.icon-btn,.theme-toggle):not(:disabled):hover{
+    border-color:var(--gold-lo)!important;
+    background:var(--soft)!important;
+  }
+  html[data-theme] :is(.mcard,.menu-item,.turn-row):hover{
+    border-color:var(--gold-lo)!important;
+  }
+}
+
+/* Calm view entrance animation */
+@keyframes ui-settle{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=off],[data-motion=reduced]) .main>.card,
+  html:not([data-motion=off],[data-motion=reduced]) .main>.daynav,
+  html:not([data-motion=off],[data-motion=reduced]) .main>.strip,
+  html:not([data-motion=off],[data-motion=reduced]) .main>.hero-total,
+  html:not([data-motion=off],[data-motion=reduced]) .turn-view .view-hero,
+  html:not([data-motion=off],[data-motion=reduced]) .turn-view #results{
+    animation:ui-settle var(--dur-slow) var(--ease-spring) both;
+  }
+}
+
+/* Respect reduced motion preferences */
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  html[data-theme] *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
