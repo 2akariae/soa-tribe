@@ -6,9 +6,15 @@ const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/p
     if(process.env.SOA_LOCAL) await p.route("**/tests/node_modules/**",r=>r.fulfill({path:path.resolve(__dirname,"../.private/node_modules",r.request().url().split("/node_modules/")[1])}));
   }
   const ok = (c, m) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+  async function assetRoutes(p){
+    const root=path.resolve(__dirname,'..');
+    await p.route('**/tests/logo-emblem.webp',r=>r.fulfill({path:path.join(root,'logo-emblem.webp'),contentType:'image/webp'}));
+    await p.route('**/tests/soa.svg',r=>r.fulfill({path:path.join(root,'soa.svg'),contentType:'image/svg+xml'}));
+    await p.route('**/tests/assets/ridge.svg',r=>r.fulfill({path:path.join(root,'assets/ridge.svg'),contentType:'image/svg+xml'}));
+  }
   const intro = await b.newPage({viewport:{width:390,height:800}});
   await libraries(intro);
-  await intro.route('**/tests/logo-emblem.webp', route=>route.fulfill({path:path.resolve(__dirname,'../logo-emblem.webp'),contentType:'image/webp'}));
+  await assetRoutes(intro);
   await intro.goto(require('url').pathToFileURL(path.join(__dirname,'index.html')).href);
   await intro.waitForSelector('.gate-playing');
   ok(await intro.locator('.thunder-audio,.night-bolt,.gate-scars,.splash audio').count()===0, 'silent gate without bolt or drawn blood');
@@ -37,6 +43,7 @@ const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/p
   const mk = async (m, ctxOpt = {}) => { const c = await b.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true, ...ctxOpt }); const p = await c.newPage();
     p.on('pageerror', e => errs.push(m + ': ' + e.message));
     await libraries(p);
+    await assetRoutes(p);
     await p.goto('file://' + path.resolve(__dirname, 'index.html') + '#' + m);
     await p.waitForSelector('.splash', { timeout: 5000 }).catch(() => {});
     ok(await p.locator('.gate-frame .gate-leaf').count() === 2, 'both gate leaves mounted');
@@ -64,7 +71,7 @@ const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/p
   // report
   await more(p, 'تقرير الأسبوع');
   const rep = await p.locator('#report-text').innerText();
-  ok(/Aya — 400/.test(rep) && /المتوسط 800/.test(rep) && /تحت 900 \(1\)/.test(rep), 'weekly report content');
+  ok(/Aya\u2069? — \u2066?400/.test(rep) && /المتوسط \u2066?800/.test(rep) && /تحت \u2066?900\u2069? \(\u2066?1/.test(rep) && /السرقات \(تراكمي\)/.test(rep), 'weekly report content & cumulative stealing');
   await p.screenshot({ path: 'shot-report.png' });
   await p.evaluate(() => history.back()); await p.waitForTimeout(300);
   // audit filter
@@ -92,11 +99,18 @@ const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/p
   fs.writeFileSync(fp, '{"x":1}'); await p.setInputFiles('#bk-file', fp); await p.waitForTimeout(300);
   ok(/غير صالح/.test(await p.locator('.status-line.bad').innerText()), 'invalid backup rejected');
   fs.unlinkSync(fp);
-  // limited admin: no backup/audit/accounts
+  // limited admin: no backup/audit/accounts and cannot pardon kicks without members perm
   p = await mk('steal'); await p.click('.nav-btn:has-text("المزيد")'); await p.waitForTimeout(300);
   const items = await p.locator('.menu-item').allInnerTexts();
   ok(!items.some(t => /نسخة احتياطية|سجل العمليات|إدارة الحسابات/.test(t)) && items.some(t => /تقرير الأسبوع/.test(t)), 'limited admin menu');
+  await p.evaluate(() => { window.__data().kicks.push({ id: 'k-perm', name: 'TestBan', weid: '77776666', reason: 'Test', date: todayKey(), by: 'الرئيس' }); window.__seedActivity(currentWeekKey(), {}); });
+  await p.click('.menu-item:has-text("قائمة الطرد")'); await p.waitForTimeout(250);
+  ok(await p.locator('button:has-text("العفو وإرجاعه")').count() === 0, 'steal-only admin cannot pardon kicks');
   p = await mk('full');
+  await p.evaluate(() => { window.__data().kicks.push({ id: 'k-perm2', name: 'TestBan2', weid: '77775555', reason: 'Test', date: todayKey(), by: 'الرئيس' }); window.__seedActivity(currentWeekKey(), {}); });
+  await more(p, 'قائمة الطرد');
+  ok(await p.locator('button:has-text("العفو وإرجاعه")').count() === 1, 'members-perm admin can pardon kicks');
+  await p.locator('.nav-btn').first().click(); await p.waitForTimeout(250);
   const iconsVisible = async () => p.evaluate(() => {
     const buttons = [...document.querySelectorAll('button')].filter(el => el.getClientRects().length);
     return buttons.every(el => el.innerText.trim() || el.querySelector('svg.soa-icon')?.getBoundingClientRect().width > 0)
@@ -188,29 +202,34 @@ const { chromium } = require(process.env.SOA_LOCAL ? '../.private/node_modules/p
   await p.click('.sheet button:has-text("تعديل السرقات")');
   await p.click('.sheet-back');
   ok(await p.locator('.profile-lead').count() === 1, 'editor back returns to member');
+  ok(await p.locator('.profile-stats > div').count() === 4, 'member profile shows 4 clean stats including single cumulative stealing');
   await p.click('.sheet button:has-text("تعديل السرقات")');
   await p.fill('.sheet input', '7');
   await p.click('.sheet button:has-text("حفظ السرقات")');
-  ok(await p.evaluate(() => Object.values(window.__data().stealing).some(row => row.a1 === 7)), 'member count saved');
+  ok(await p.evaluate(() => window.__data().stealing.total?.a1 === 7), 'member cumulative stealing saved under total');
   await p.keyboard.press('Escape');
   await p.waitForSelector('.sheet', { state: 'detached' });
   ok(await p.evaluate(() => document.body.style.overflow !== 'hidden'), 'scroll unlocked after dialog closes');
   await p.click('.nav-btn:has-text("السرقات")');
+  ok(await p.locator('.daynav').count() === 0, 'stealing page has no week selector (cumulative)');
   await p.click('.options-trigger');
-  ok(await p.locator('.sheet .btn-danger').count()===2, 'reset options open in dialog');
+  ok(await p.locator('.sheet .btn-danger').count()===1, 'cumulative reset option opens in dialog');
   await p.click('.sheet-back');
-  await p.click('.list-row:has-text("Ahmed") .step.plus');
+  await p.click('.steal-row:has-text("Ahmed") .step.plus');
   ok(await p.inputValue('#st-a1') === '8', 'step increments once per click');
+  await p.click('.steal-row:has-text("Ahmed") .gacha-fill');
+  ok(await p.inputValue('#st-a1') === '10', '+2 button increments cumulative stealing by 2');
   await p.click('.header .back-action');
   await p.waitForSelector('#member-search');
   await p.click('.metrics button:has-text("السرقات")');
-  ok(await p.inputValue('#st-a1') === '8', 'weekly draft survives navigation');
-  await p.click('.daynav button:first-child');
-  ok(await p.inputValue('#st-a1') === '', 'weekly draft isolated by week');
-  await p.click('.daynav button:last-child');
-  ok(await p.inputValue('#st-a1') === '8', 'week navigation restores draft');
+  ok(await p.inputValue('#st-a1') === '10', 'cumulative draft survives navigation');
   await p.click('.savebar .btn-gold');
-  ok(await p.evaluate(() => Object.values(window.__data().stealing).some(row => row.a1 === 8)), 'weekly save');
+  ok(await p.evaluate(() => window.__data().stealing.total?.a1 === 10), 'cumulative stealing save');
+  await p.locator('.nav-btn').first().click();
+  ok((await p.locator('.metrics button:has-text("السرقات") strong').innerText()).trim() === '10', 'home overview stealing matches cumulative total');
+  await more(p, 'تقرير الأسبوع');
+  ok(/السرقات \(تراكمي\): \u2066?10/.test(await p.locator('#report-text').innerText()), 'report shows cumulative stealing total');
+  await p.evaluate(() => history.back()); await p.waitForTimeout(300);
   await p.locator('.nav-btn').nth(2).click();
   await p.click('.turn-tabs button:last-child');
   await p.fill('#turn-search', 'Ahmed');
